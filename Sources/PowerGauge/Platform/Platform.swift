@@ -53,6 +53,16 @@ protocol Platform {
   /// - Returns: The limits.
   func limits(of sample: Sample, macOS: CPUPowerStatus?) -> CPULimits
 
+  /// Makes the CPU card's rows that differ by family, for one dashboard.
+  ///
+  /// Called on the main thread, as the rows are used.
+  ///
+  /// - Parameters:
+  ///   - machine: The processor's name, base frequency and memory.
+  ///   - gpus: The Mac's GPUs.
+  /// - Returns: The rows.
+  func makeCPURows(machine: MachineInfo, gpus: [GPU]) -> CPURows
+
   /// Formats a CPU sample as CSV cells, in the order of `recordingColumns`.
   ///
   /// Called on the recorder's queue.

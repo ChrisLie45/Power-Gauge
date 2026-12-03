@@ -76,6 +76,7 @@ Intel Macs are `IntelPlatform` (`Intel/`).
 | `macOSLimits()` | powermetrics thread | Reads macOS's limits beside each sample |
 | `addSensorReadings(to:)` | Main | Adds what is read beside each sample, such as the SMC's core temperatures |
 | `limits(of:macOS:)` | Main | Works out what is limiting the CPU |
+| `makeCPURows(machine:gpus:)` | Main | Makes the CPU card's rows that differ by family (`CPURows`): power and temperature, the notes beside the frequency and temperature rows, and why a line is empty |
 | `recordingColumns`, `recordingCells(_:)` | Main, recorder queue | A CPU sample's CSV columns and cells |
 | `statusLines(_:limits:)` | Main | The menu bar menu's lines about the CPU |
 | `reportPowerManagementLines()`, `reportReadingsLines(source:kernelProblem:)` | Main | The diagnostic report's lines about the processor |
@@ -85,9 +86,18 @@ Intel Macs are `IntelPlatform` (`Intel/`).
   `--snapshot` fixes `IntelPlatform`'s limit bit layout, so its pictures don't depend on the Mac.
 - **A platform holds no state that changes,** since it is used from several threads.
 - **Not yet behind it:**
-  - `Monitor` still starts the kernel readings itself, since only Intel has them.
-  - The CPU card's rows and captions (`Dashboard`, `Dashboard+Readings`, `Dashboard+Captions`)
-    still read Intel's fields of `Sample`.
+  - The kernel readings, which only Intel has, are wired through shared code: `Monitor` starts
+    them, and the Monitor menu's item, its warning (`AppDelegate.confirmKernel`) and the
+    dashboard's status and captions offer and describe them.
+  - `Sample` still holds Intel's readings beside the shared ones, though only Intel's code reads
+    them.
+  - `SMC` keeps Intel's per-core temperature keys, and `CPUPowerStatus` reads Intel's frequency
+    ceiling (`machdep.xcpm`), in the shared `Hardware/` folder.
+  - The GPU card's captions call the integrated GPU "the Intel GPU", and so do the Monitor
+    menu's GPU utilisation item and the kernel readings' warning.
+  - `Limit+Meanings` explains Intel's limit reasons, and the frequency row draws the base clock
+    (`MachineInfo.baseMHz`) as its reference line.
+  - The `--help` text describes an Intel Mac.
   - The test modes that check Intel parsing, limits and kernel readings call Intel's code
     directly.
 

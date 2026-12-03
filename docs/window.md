@@ -11,7 +11,9 @@
 
 ## Window
 
-- **`Dashboard`:** two `Card`s, CPU and GPU, each a `CardHeader` over `ChartPanel` rows. All open
+- **`Dashboard`:** two `Card`s, CPU and GPU, each a `CardHeader` over `ChartPanel` rows. The
+  CPU card's power and temperature rows, the notes beside its frequency and temperature rows, and
+  why their lines can be empty are the platform's (`CPURows`, `IntelCPURows` on Intel). All open
   rows, in both cards, have the same number of header lines, so the plots line up.
 - **`ChartPanel`:** one row.
   - **History:** stores 601 samples (10 minutes) and shows the latest 2, 5 or 10 minutes.

@@ -6,18 +6,11 @@ import Cocoa
 /// `Dashboard+Readings.swift`, what they say about monitoring in `Dashboard+Status.swift`, and why
 /// a row or a value is empty in `Dashboard+Captions.swift`.
 final class Dashboard: NSView {
-  let power = ChartPanel(
-    title: "Power",
-    unit: "W",
-    series: [
-      Series(name: "Package", color: .systemBlue, format: "%.1f"),
-      Series(name: "IA cores", color: .systemIndigo, format: "%.1f"),
-      Series(name: "GT", color: .systemPink, format: "%.1f"),
-      Series(name: "DRAM", color: .systemBrown, format: "%.1f"),
-    ],
-    minTop: 20,
-    step: 20
-  )
+  // The power and temperature rows, which are the processor family's own (see `CPURows`).
+  let power: ChartPanel
+  let temperature: ChartPanel
+  /// The CPU card's rows as far as they differ by processor family.
+  let cpuRows: CPURows
 
   let frequency = ChartPanel(
     title: "Frequency",
@@ -31,27 +24,8 @@ final class Dashboard: NSView {
     step: 1
   )
 
-  /// The CPU die's temperature, from powermetrics, and the hottest, average and coolest core's,
-  /// from the SMC's sensor in each core.
-  let temperature = ChartPanel(
-    title: "Temperature",
-    unit: "°C",
-    series: [
-      Series(name: "CPU die", color: .systemRed, format: "%.0f"),
-      Series(name: "Core max", color: .systemOrange, format: "%.0f"),
-      Series(name: "Core avg", color: .systemGreen, format: "%.0f"),
-      Series(name: "Core min", color: .systemTeal, format: "%.0f"),
-    ],
-    minTop: 100,
-    step: 20
-  )
-
-  /// The places of the CPU rows' series, in the order they are listed and pushed.
-  enum PowerSeries { static let package = 0, cores = 1, graphics = 2, memory = 3 }
-
+  // The places of the dashboard's own CPU rows' series, in the order they are listed and pushed.
   enum FrequencySeries { static let fastest = 0, average = 1, slowest = 2 }
-
-  enum TemperatureSeries { static let die = 0, hottestCore = 1, averageCore = 2, coolestCore = 3 }
 
   enum UtilizationSeries { static let cpu = 0 }
 
@@ -248,16 +222,16 @@ final class Dashboard: NSView {
   // The GPUs now powered down, and those seen powered up at least once, by place in `gpus`.
   var gpusOff: Set<Int> = []
   var gpusSeenOn: Set<Int> = []
-  let baseNote: Note
   /// When the last CPU sample arrived, so that a long wait for the next one shows as a gap.
   var lastArrival: TimeInterval?
-  /// The SMC's prochot count in the sample before.
-  var lastProchots: Int?
 
   init(gpus: [GPU], machine: MachineInfo = .current, platform: Platform) {
     self.gpus = gpus
     self.machine = machine
     self.platform = platform
+    cpuRows = platform.makeCPURows(machine: machine, gpus: gpus)
+    power = cpuRows.power
+    temperature = cpuRows.temperature
     let memoryTop = max(1, machine.memoryGB.rounded(.up))
     memory = ChartPanel(
       title: "Memory",
@@ -269,13 +243,6 @@ final class Dashboard: NSView {
       ],
       minTop: memoryTop,
       step: memoryTop
-    )
-    baseNote = Note(
-      name: "Base",
-      value: machine.baseMHz.map { String(format: "%.2f", $0 / Units.mhzPerGHz) }
-        ?? ChartPanel.noValue,
-      color: machine.baseMHz == nil ? .secondaryLabelColor : .labelColor,
-      dashed: machine.baseMHz != nil
     )
     // GPUs of one make share its colour, so the first one's lines are solid and each one
     // after has a pattern of its own. A memory clock is drawn in its GPU's colour, faded.
@@ -490,18 +457,12 @@ final class Dashboard: NSView {
     frequency.keepsEach = true
     frequency.bold = FrequencySeries.average
     // The frequency row has the widest header of the CPU card, so it decides how many
-    // lines the headers take. It is given its full width now, with a stand-in for the
-    // note the first sample brings, so that starting to monitor does not change that.
-    frequency.notes = [
-      baseNote,
-      Note(name: "Ceiling", value: "5.00"),
-      Note(name: "Turbo", value: "Active"),
-    ]
+    // lines the headers take. It is given its full width now, with stand-ins for the
+    // notes the first sample brings, so that starting to monitor does not change that.
+    cpuRows.setUp(frequency: frequency)
     frequency.countsEverySeries = true
     for panel in cpuPanels { panel.setAccessibilityLabel("CPU " + panel.title) }
     memory.setAccessibilityLabel("Memory")
-    // A processor without an integrated GPU, such as a Xeon, has no graphics power to list.
-    if !gpus.contains(where: { $0.integrated }) { power.hiddenSeries = [PowerSeries.graphics] }
     describeCPURows()
     utilization.reasons = [
       UtilizationSeries.cpu: "Measured between two samples, so the first sample has none."

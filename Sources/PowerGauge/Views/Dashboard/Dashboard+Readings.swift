@@ -5,8 +5,6 @@ import Cocoa
 extension Dashboard {
   /// A wait this long or longer for the next CPU sample shows as a gap in the plots.
   static let gapAfter: TimeInterval = 2.5
-  /// Turbo is active when the fastest core is over the base clock by more than 2 %.
-  static let turboAbove = 1.02
   /// How long the integrated GPU's power and clock from the CPU's readings stand for it.
   static let integratedReadingsLast: TimeInterval = 3
 
@@ -42,66 +40,20 @@ extension Dashboard {
     }
     let peak = sample.peakMHz ?? average
     let low = sample.lowMHz ?? average
-    power.push([sample.packageWatts, sample.cpuWatts, sample.gpuWatts, sample.dramWatts])
-    integratedGPU = (Date(), sample.gpuMHz, sample.gpuWatts)
+    let integrated = cpuRows.plot(
+      sample,
+      macOS: powerStatus,
+      peakMHz: peak,
+      frequency: frequency
+    )
+    integratedGPU = (Date(), integrated.mhz, integrated.watts)
     frequency.push(
       [peak / Units.mhzPerGHz, average / Units.mhzPerGHz, low / Units.mhzPerGHz],
       band: limits.band,
       each: sample.coreMHz.map { $0 / Units.mhzPerGHz }
     )
-    let cores = sample.coreTempsC
-    temperature.push([
-      sample.cpuTempC,
-      cores.max(),
-      cores.isEmpty ? nil : cores.reduce(0, +) / Double(cores.count),
-      cores.min(),
-    ])
     utilization.push([cpuUtilization])
     memory.push([sample.memory?.used, sample.memory?.compressed, sample.memory?.swap ?? nil])
-
-    // Notes are in plain text unless they report something wrong, which is in red.
-    let turbo = machine.baseMHz.map { peak > $0 * Dashboard.turboAbove }
-    // The ceiling is the kernel's: the highest frequency its power management now allows,
-    // which is macOS's speed limit as a frequency, and red while that is below 100 %.
-    let capped = (powerStatus?.speedLimit ?? CPUPowerStatus.unlimited) < CPUPowerStatus.unlimited
-    frequency.notes =
-      [baseNote]
-      + (powerStatus?.ceilingMHz.map {
-        [
-          Note(
-            name: "Ceiling",
-            value: String(format: "%.2f", $0 / Units.mhzPerGHz),
-            color: capped ? .systemRed : .labelColor
-          )
-        ]
-      } ?? [])
-      + [
-        Note(
-          name: "Turbo",
-          value: turbo.map { $0 ? "Active" : "Off" } ?? ChartPanel.noValue,
-          color: turbo == true ? .labelColor : .secondaryLabelColor
-        )
-      ]
-    var thermal: [Note] = []
-    if let fan = sample.fanRPM {
-      thermal.append(Note(name: "Fan", value: String(format: "%.0f rpm", fan)))
-    }
-    // macOS's speed limit isn't repeated here: the Frequency row's Ceiling is the same limit
-    // as a frequency, red while it is below 100%, and the card's header names it then.
-    // The SMC's count of prochots, which powermetrics does not document: whether per sample
-    // or a running total is not known, so it is red only when it has gone up, and it is not
-    // the processor's PROCHOT limit reason.
-    if let prochots = sample.prochots {
-      thermal.append(
-        Note(
-          name: "Prochots",
-          value: "\(prochots)",
-          color: prochots > (lastProchots ?? prochots) ? .systemRed : .labelColor
-        )
-      )
-      lastProchots = prochots
-    }
-    temperature.notes = thermal
 
     if !hasSamples {
       hasSamples = true

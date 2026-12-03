@@ -4,57 +4,15 @@
 import Cocoa
 
 extension Dashboard {
-  /// Why a CPU reading can be missing once monitoring runs, which depends on where the readings
-  /// come from.
-  ///
-  /// From powermetrics: it turned down the options the app asked for first, and fell back to fewer
-  /// (see `RootScript.text`). From the kernel: the processor has no such counter, or the SMC no
-  /// such key (see `KernelStats`).
+  /// Gives the CPU rows what they say while empty, and each line the reason it can be missing once
+  /// monitoring runs, which depends on where the readings come from.
   func describeCPURows() {
-    let keys = SMC.coreTemperatureKeys
-    let noCores =
-      "This Mac's SMC has no per-core temperature sensors (keys \(keys[0]) to "
-      + "\(keys[keys.count - 1]))."
-    let coreReasons = [
-      TemperatureSeries.hottestCore: noCores,
-      TemperatureSeries.averageCore: noCores,
-      TemperatureSeries.coolestCore: noCores,
-    ]
     let kernel = (readingsSource ?? (triesKernel ? .kernel : .powermetrics)) == .kernel
     for panel in cpuPanels where panel !== memory {
       panel.emptyCaption = kernel ? "Not available" : "Not reported by powermetrics"
     }
     memory.emptyCaption = "Not available"
-    if kernel {
-      power.reasons = [
-        PowerSeries.graphics: "This processor has no graphics energy counter.",
-        PowerSeries.memory: KernelStats.memoryInPackageUnit
-          ? "This processor has no memory energy counter."
-          : "A Xeon counts its memory's energy in a unit of its own, which the kernel doesn't "
-            + "give, so its memory power isn't shown.",
-      ]
-      temperature.reasons = [
-        TemperatureSeries.die:
-          "The SMC has none of the keys powermetrics takes the CPU's temperature from "
-          + "(\(KernelStats.temperatureKeys.joined(separator: ", ")))."
-      ]
-      temperature.reasons.merge(coreReasons) { $1 }
-    } else {
-      let split =
-        "powermetrics on this Mac turned down --show-extra-power-info, which it needs to "
-        + "split the package's power into cores, graphics and memory."
-      power.reasons = [
-        PowerSeries.cores: split,
-        PowerSeries.graphics: split,
-        PowerSeries.memory: split,
-      ]
-      temperature.reasons = [
-        TemperatureSeries.die:
-          "powermetrics on this Mac turned down its smc sampler, which reads the CPU's "
-          + "temperature and the fan."
-      ]
-      temperature.reasons.merge(coreReasons) { $1 }
-    }
+    cpuRows.describe(fromKernel: kernel)
   }
 
   /// Marks the series of powered-down GPUs and gives each GPU row its reason for being

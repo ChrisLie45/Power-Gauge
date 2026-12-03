@@ -17,13 +17,13 @@ struct IntelPlatform: Platform {
     self.layout = layout
   }
 
+  /// The sets of powermetrics arguments, each plainer than the one before.
+  ///
   /// powermetrics is asked for as much as it may give and as little as it must: `gpu_power` adds
   /// the integrated GPU, smc adds temperature and fan speed, `--show-extra-power-info` splits the
   /// package's power into cores, graphics and memory, and `--hide-cpu-duty-cycle` leaves out
-  /// per-CPU tables this app never reads, which are most of each sample.
-  ///
-  /// Each set is plainer than the one before: the GPU sampler goes before the two options, and
-  /// those before the temperature sampler.
+  /// per-CPU tables this app never reads, which are most of each sample. The GPU sampler goes
+  /// before the two options, and those before the temperature sampler.
   private static let argumentSets = [
     "cpu_power,gpu_power,smc --show-extra-power-info --hide-cpu-duty-cycle",
     "cpu_power,gpu_power,smc --hide-cpu-duty-cycle",
@@ -48,5 +48,9 @@ struct IntelPlatform: Platform {
 
   func limits(of sample: Sample, macOS: CPUPowerStatus?) -> CPULimits {
     CPULimits(sample: sample, power: macOS, layout: layout)
+  }
+
+  func makeCPURows(machine: MachineInfo, gpus: [GPU]) -> CPURows {
+    IntelCPURows(machine: machine, gpus: gpus)
   }
 }
