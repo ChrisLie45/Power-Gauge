@@ -64,10 +64,14 @@ settles a choice, add it to that doc's decisions.
 - **Google Swift style,** set up in `.swift-format`. CI fails on any `swift format lint --strict`
   finding. The formatter doesn't add the guide's blank line between a type's members (except
   one-line stored properties and cases).
-- **Document declarations with `///`:** a one-sentence summary, a blank `///` line, then any
-  more, with code names in backticks, and `- Parameters:` and `- Returns:` where the summary
-  doesn't cover them. A comment on a group of declarations stays `//`, since `///` would attach
-  to the first only.
+- **Comments follow the Google Swift Style Guide.** Older comments written as plain prose
+  (`/// Which start this is.`) are outdated: don't copy them.
+  - **Declarations:** `///`, with a one-sentence summary ending in a period (a verb phrase for a
+    method, a noun phrase for a property, no "This method…"), a blank `///` line, then any more.
+    Put code names in backticks, and add `- Parameters:`, `- Returns:` and `- Throws:` where the
+    summary doesn't cover them.
+  - **Everything else:** `//`, never `/* */`. A comment on a group of declarations stays `//`,
+    since `///` would attach to the first only.
 - **No dependencies; Intel only; macOS 11 and later.** It must build with Swift 5.4, so gate
   newer SDK features with `#if compiler(>=…)` as well as `#available`.
 
