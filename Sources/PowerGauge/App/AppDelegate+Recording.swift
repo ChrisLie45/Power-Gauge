@@ -24,7 +24,7 @@ extension AppDelegate {
     guard recorder == nil else { return }
     let started: Recorder
     do {
-      started = try Recorder(url: url, gpus: dashboard.gpus)
+      started = try Recorder(url: url, gpus: dashboard.gpus, platform: platform)
     } catch {
       window.presentError(error)
       return

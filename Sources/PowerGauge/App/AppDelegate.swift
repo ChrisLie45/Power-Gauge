@@ -7,6 +7,9 @@ import Cocoa
 /// (`+MenuBarItem`), recording (`+Recording`), printing the readings with no window (`+Printing`)
 /// and the diagnostic report (`+Report`).
 final class AppDelegate: NSObject, NSApplicationDelegate {
+  /// The processor family whose readings the app shows, which each part that depends on it is
+  /// given.
+  let platform: Platform
   var window: NSWindow!
   var statusItem: NSStatusItem?
   let statusMenu = NSMenu()
@@ -15,9 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   var statusMenuOpen = false
   var statusLineItems: [NSMenuItem] = []
   var statusCommandTitles: [String] = []
-  let dashboard = Dashboard(gpus: GPU.findAll())
+  let dashboard: Dashboard
   let toolbar = NSToolbar(identifier: "main")
-  let monitor = Monitor()
+  let monitor: Monitor
   // The latest CPU sample while monitoring runs, and the latest GPU readings as plotted.
   var latest: Recorder.CPUReadings?
   var latestGPU: (at: Date, readings: [GPUReading])?
@@ -85,6 +88,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     alert.addButton(withTitle: "Use Kernel")
     alert.addButton(withTitle: "Cancel")
     return alert.runModal() == .alertFirstButtonReturn
+  }
+
+  /// Creates the app for a processor family.
+  ///
+  /// - Parameter platform: The processor family whose readings it shows.
+  init(platform: Platform = IntelPlatform()) {
+    self.platform = platform
+    dashboard = Dashboard(gpus: GPU.findAll(), platform: platform)
+    monitor = Monitor(platform: platform)
+    super.init()
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

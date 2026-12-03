@@ -30,6 +30,7 @@ enum TestModes {
         ? try? Data(contentsOf: URL(fileURLWithPath: arguments[index + 1])) : nil
       print(
         DiagnosticReport.make(
+          platform: IntelPlatform(),
           gpus: GPU.findAll(),
           state: nil,
           source: nil,
@@ -56,7 +57,13 @@ enum TestModes {
     if let index = arguments.firstIndex(of: "--root-script"), arguments.count > index + 2,
       let pid = Int32(arguments[index + 1])
     {
-      print(RootScript.text(appPID: pid, stopFile: arguments[index + 2]))
+      print(
+        RootScript.text(
+          appPID: pid,
+          stopFile: arguments[index + 2],
+          argumentSets: IntelPlatform().powermetricsArguments
+        )
+      )
       exit(0)
     }
   }

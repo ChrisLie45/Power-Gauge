@@ -18,6 +18,7 @@ extension AppDelegate {
     panel.beginSheetModal(for: window) { [weak self] response in
       guard let self = self, response == .OK, let url = panel.url else { return }
       let report = DiagnosticReport.make(
+        platform: self.platform,
         gpus: self.dashboard.gpus,
         state: self.dashboard.state,
         source: self.monitor.source,

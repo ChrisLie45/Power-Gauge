@@ -60,15 +60,15 @@ extension AppDelegate {
     case .started: dashboard.show(state: .waiting)
     case .problem(let text): dashboard.show(state: .failed(text))
     case .sample(let given, let utilization, let power):
-      // Each core's temperature is added here rather than where the sample is read, since the
-      // SMC is used from the main thread only.
+      // Readings such as the SMC's are added here rather than where the sample is read, since
+      // the SMC is used from the main thread only.
       var sample = given
-      sample.coreTempsC = SMC.shared.coreTemperatures()
+      platform.addSensorReadings(to: &sample)
       latest = Recorder.CPUReadings(
         sample: sample,
         utilization: utilization,
         power: power,
-        limits: CPULimits(sample: sample, power: power)
+        limits: platform.limits(of: sample, macOS: power)
       )
       latestArrival = sample.arrived ?? ProcessInfo.processInfo.systemUptime
       dashboard.apply(sample, utilization: utilization, power: power)

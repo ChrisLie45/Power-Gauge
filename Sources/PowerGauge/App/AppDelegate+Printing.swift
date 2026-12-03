@@ -36,7 +36,7 @@ extension AppDelegate {
     }
     let printer: Recorder
     do {
-      printer = try Recorder(standardOutputFor: dashboard.gpus)
+      printer = try Recorder(standardOutputFor: dashboard.gpus, platform: platform)
     } catch {
       AppDelegate.quit("Power Gauge: could not write to standard output: \(error)", status: 1)
     }

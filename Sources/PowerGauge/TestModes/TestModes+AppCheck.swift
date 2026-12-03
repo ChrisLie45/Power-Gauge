@@ -99,8 +99,9 @@ extension TestModes {
     // powermetrics by default: the kernel's statistics are an experiment, off until turned on.
     check(
       "powermetrics by default",
-      !Monitor().triesKernel && !app.monitor.triesKernel && !app.dashboard.triesKernel,
-      "a new monitor would \(Monitor().triesKernel ? "" : "not ")try the kernel, this one "
+      !Monitor(platform: app.platform).triesKernel && !app.monitor.triesKernel
+        && !app.dashboard.triesKernel,
+      "a new monitor would \(Monitor(platform: app.platform).triesKernel ? "" : "not ")try the kernel, this one "
         + "would \(app.monitor.triesKernel ? "" : "not ")"
     )
     // Choosing the kernel readings in Monitor > CPU Readings: nothing changes if the warning is
@@ -274,7 +275,7 @@ extension TestModes {
     var stream = PlistStream()
     guard
       let given = stream.append((try? Data(contentsOf: URL(fileURLWithPath: fixture))) ?? Data())
-        .first.flatMap({ Powermetrics.parse($0) }),
+        .first.flatMap({ IntelPowermetrics.parse($0) }),
       let average = given.systemMHz,
       let watts = given.packageWatts,
       let dieC = given.cpuTempC,

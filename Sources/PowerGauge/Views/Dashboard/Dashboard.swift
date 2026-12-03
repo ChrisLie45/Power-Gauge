@@ -88,6 +88,8 @@ final class Dashboard: NSView {
   let memory: ChartPanel
   /// The processor's name, base frequency and memory this shows.
   let machine: MachineInfo
+  /// The processor family whose readings this shows, which works out what is limiting the CPU.
+  let platform: Platform
   // The GPU rows match the CPU ones row for row and carry one line per GPU (two in the
   // clock row, for its core and memory clocks).
   let gpus: [GPU]
@@ -247,17 +249,15 @@ final class Dashboard: NSView {
   var gpusOff: Set<Int> = []
   var gpusSeenOn: Set<Int> = []
   let baseNote: Note
-  /// How the processor's limit bits are laid out (see `LimitBits`): this Mac's, or a fixed one for
-  /// the snapshot mode, so that its pictures do not depend on the Mac.
-  var limitLayout = LimitBits.current
   /// When the last CPU sample arrived, so that a long wait for the next one shows as a gap.
   var lastArrival: TimeInterval?
   /// The SMC's prochot count in the sample before.
   var lastProchots: Int?
 
-  init(gpus: [GPU], machine: MachineInfo = .current) {
+  init(gpus: [GPU], machine: MachineInfo = .current, platform: Platform) {
     self.gpus = gpus
     self.machine = machine
+    self.platform = platform
     let memoryTop = max(1, machine.memoryGB.rounded(.up))
     memory = ChartPanel(
       title: "Memory",

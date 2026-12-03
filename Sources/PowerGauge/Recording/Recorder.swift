@@ -23,6 +23,8 @@ final class Recorder {
   /// Whether each row is forced onto the disk, which a pipe or terminal has no use for.
   private let syncs: Bool
   private let gpuCount: Int
+  /// The processor family whose CPU samples are recorded, which gives their columns.
+  private let platform: Platform
   private let cpus: Int
   private let started: Date
   private let time = ISO8601DateFormatter()
@@ -33,39 +35,8 @@ final class Recorder {
   /// Recording is over by then: the rows already written are kept, and no more are written.
   var onError: ((Error) -> Void)?
 
-  /// The columns for a CPU sample, and for each GPU's reading, in the order `row(cpu:gpu:at:)`
-  /// fills them.
-  private static let cpuColumns = [
-    "Package (W)",
-    "IA cores (W)",
-    "GT (W)",
-    "DRAM (W)",
-    "Core max (GHz)",
-    "Core avg (GHz)",
-    "Core min (GHz)",
-    "CPU die (C)",
-    "Core temp max (C)",
-    "Core temp avg (C)",
-    "Core temp min (C)",
-    "Fan (rpm)",
-    "Prochots",
-    "Speed limit (%)",
-    "Scheduler limit (%)",
-    "CPUs available",
-    "Low Power Mode",
-    "Frequency ceiling (GHz)",
-    "CPU utilization (%)",
-    "Memory used (GB)",
-    "Memory compressed (GB)",
-    "Swap (GB)",
-    "Throttling",
-    "Limits",
-    "Integrated GPU limits",
-    "CPU limit bits",
-    "GPU limit bits",
-    "CPU readings from",
-  ]
-
+  /// The columns for each GPU's reading, in the order `row(cpu:gpu:at:)` fills them; a CPU
+  /// sample's come from the platform (`Platform.recordingColumns`).
   private static let gpuColumns = [
     "utilization (%)",
     "power (W)",
@@ -89,6 +60,7 @@ final class Recorder {
   /// - Parameters:
   ///   - url: Where the file goes.
   ///   - gpus: The GPUs to have columns for.
+  ///   - platform: The processor family whose CPU samples are recorded.
   ///   - cpus: How many per-CPU frequency columns to have, which are last.
   ///   - timeZone: The time zone the rows' times are written in.
   ///   - started: When recording started, which each row's elapsed seconds count from.
@@ -96,6 +68,7 @@ final class Recorder {
   convenience init(
     url: URL,
     gpus: [GPU],
+    platform: Platform,
     cpus: Int = ThisMac.cpuCount,
     timeZone: TimeZone = .current,
     started: Date = Date()
@@ -108,6 +81,7 @@ final class Recorder {
       handle: FileHandle(forWritingTo: url),
       syncs: true,
       gpus: gpus,
+      platform: platform,
       cpus: cpus,
       timeZone: timeZone,
       started: started
@@ -116,14 +90,17 @@ final class Recorder {
 
   /// Writes the header row to standard output, where the rows will follow.
   ///
-  /// - Parameter gpus: The GPUs to have columns for.
+  /// - Parameters:
+  ///   - gpus: The GPUs to have columns for.
+  ///   - platform: The processor family whose CPU samples are recorded.
   /// - Throws: The error from writing the header.
-  convenience init(standardOutputFor gpus: [GPU]) throws {
+  convenience init(standardOutputFor gpus: [GPU], platform: Platform) throws {
     try self.init(
       url: URL(fileURLWithPath: "/dev/stdout"),
       handle: .standardOutput,
       syncs: false,
       gpus: gpus,
+      platform: platform,
       cpus: ThisMac.cpuCount,
       timeZone: .current,
       started: Date()
@@ -135,6 +112,7 @@ final class Recorder {
     handle: FileHandle,
     syncs: Bool,
     gpus: [GPU],
+    platform: Platform,
     cpus: Int,
     timeZone: TimeZone,
     started: Date
@@ -143,10 +121,11 @@ final class Recorder {
     self.handle = handle
     self.syncs = syncs
     self.gpuCount = gpus.count
+    self.platform = platform
     self.cpus = cpus
     self.started = started
     time.timeZone = timeZone
-    var columns = ["Time", "Elapsed (s)"] + Recorder.cpuColumns
+    var columns = ["Time", "Elapsed (s)"] + platform.recordingColumns
     for gpu in gpus { columns += Recorder.gpuColumns.map { "\(gpu.short) \($0)" } }
     columns += (0..<cpus).map { "CPU \($0) (MHz)" }
     try append(columns)
@@ -188,48 +167,13 @@ final class Recorder {
   }
 
   private func row(cpu: CPUReadings?, gpu: [GPUReading]?, at date: Date) -> [String] {
-    func number(_ value: Double?, places: Int) -> String {
-      value.map { String(format: "%.\(places)f", $0) } ?? ""
-    }
-    func whole(_ value: Int?) -> String { value.map(String.init) ?? "" }
-    func flag(_ on: Bool) -> String { on ? "1" : "0" }
-    func ghz(_ mhz: Double?) -> Double? { mhz.map { $0 / Units.mhzPerGHz } }
-    var cells = [time.string(from: date), number(date.timeIntervalSince(started), places: 1)]
+    var cells = [
+      time.string(from: date), CSVCell.number(date.timeIntervalSince(started), places: 1),
+    ]
     if let cpu = cpu {
-      let sample = cpu.sample
-      let cores = sample.coreTempsC
-      cells += [
-        number(sample.packageWatts, places: 2),
-        number(sample.cpuWatts, places: 2),
-        number(sample.gpuWatts, places: 2),
-        number(sample.dramWatts, places: 2),
-        number(ghz(sample.peakMHz), places: 3),
-        number(ghz(sample.systemMHz), places: 3),
-        number(ghz(sample.lowMHz), places: 3),
-        number(sample.cpuTempC, places: 1),
-        number(cores.max(), places: 1),
-        number(cores.isEmpty ? nil : cores.reduce(0, +) / Double(cores.count), places: 1),
-        number(cores.min(), places: 1),
-        number(sample.fanRPM, places: 0),
-        whole(sample.prochots),
-        whole(cpu.power?.speedLimit),
-        whole(cpu.power?.schedulerLimit),
-        whole(cpu.power?.availableCPUs),
-        cpu.power.map { flag($0.lowPowerMode) } ?? "",
-        number(ghz(cpu.power?.ceilingMHz), places: 1),
-        number(cpu.utilization, places: 1),
-        number(sample.memory?.used, places: 3),
-        number(sample.memory?.compressed, places: 3),
-        number(sample.memory?.swap ?? nil, places: 3),
-        cpu.limits.word,
-        cpu.limits.names.joined(separator: "; "),
-        cpu.limits.gpu.joined(separator: "; "),
-        Recorder.bits(sample.cpuClipping),
-        Recorder.bits(sample.gpuClipping),
-        sample.source.rawValue,
-      ]
+      cells += platform.recordingCells(cpu)
     } else {
-      cells += Array(repeating: "", count: Recorder.cpuColumns.count)
+      cells += Array(repeating: "", count: platform.recordingColumns.count)
     }
     for index in 0..<gpuCount {
       guard let reading = gpu.flatMap({ index < $0.count ? $0[index] : nil }) else {
@@ -237,25 +181,18 @@ final class Recorder {
         continue
       }
       cells += [
-        number(reading.utilization, places: 1),
-        number(reading.watts, places: 2),
-        number(reading.tempC, places: 1),
-        number(reading.coreMHz, places: 0),
-        number(reading.memoryMHz, places: 0),
-        number(reading.memoryGB, places: 3),
-        flag(reading.poweredDown),
+        CSVCell.number(reading.utilization, places: 1),
+        CSVCell.number(reading.watts, places: 2),
+        CSVCell.number(reading.tempC, places: 1),
+        CSVCell.number(reading.coreMHz, places: 0),
+        CSVCell.number(reading.memoryMHz, places: 0),
+        CSVCell.number(reading.memoryGB, places: 3),
+        CSVCell.flag(reading.poweredDown),
       ]
     }
     let perCPU = cpu?.sample.coreMHz ?? []
-    cells += (0..<cpus).map { $0 < perCPU.count ? number(perCPU[$0], places: 0) : "" }
+    cells += (0..<cpus).map { $0 < perCPU.count ? CSVCell.number(perCPU[$0], places: 0) : "" }
     return cells
-  }
-
-  /// A limit register as written: its 32 bits in hex; "unreadable" for one the processor
-  /// doesn't have, which powermetrics gives as -1 and would otherwise read as every bit set;
-  /// empty for a sample with none.
-  private static func bits(_ raw: Int?) -> String {
-    raw.map { LimitBits.reading($0).map { String(format: "0x%08X", $0) } ?? "unreadable" } ?? ""
   }
 
   /// Writes a line and, unless it goes to standard output, forces it onto the disk.

@@ -27,7 +27,7 @@ extension Dashboard {
       show(state: .failed("Got powermetrics output but found no frequency data."))
       return nil
     }
-    let limits = CPULimits(sample: sample, power: powerStatus, layout: limitLayout)
+    let limits = platform.limits(of: sample, macOS: powerStatus)
     readingsSource = sample.source
     // Samples come a second apart, so the seconds without one while monitoring was stopped
     // are empty slots, and the plots keep to time with a gap. A sample that is merely late,

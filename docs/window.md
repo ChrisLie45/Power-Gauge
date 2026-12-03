@@ -27,7 +27,8 @@
 ## Output
 
 - **`Recorder`:** a CSV row a second, in plain ASCII with `.` decimals and ISO 8601 times, so any
-  spreadsheet reads it.
+  spreadsheet reads it. A CPU sample's columns and cells come from the platform
+  (`Platform.recordingColumns`), so each processor family has a header of its own.
 - **`--print-csv`** (`AppDelegate+Printing`): no window, menu bar item or Dock icon. Writes a
   `Recorder`'s rows to standard output, for scripts and agents. It uses the user's sources
   (`loadSources()`), writes no settings, sends monitoring events to standard error, and exits

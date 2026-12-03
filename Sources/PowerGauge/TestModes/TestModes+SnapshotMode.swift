@@ -51,9 +51,10 @@ extension TestModes {
       gpus: MadeUp.gpus(
         CommandLine.value(after: "--gpus") ?? (flags.contains("--one-gpu") ? "intel" : "intel,amd")
       ),
-      machine: machine
+      machine: machine,
+      // A fixed layout, so that the pictures don't depend on the Mac.
+      platform: IntelPlatform(layout: .skylake)
     )
-    dashboard.limitLayout = .skylake
     dashboard.triesKernel = flags.contains("--kernel-first")
     if flags.contains("--fallback") {
       dashboard.fallbackReason = "the kernel's call failed 3 times in a row"

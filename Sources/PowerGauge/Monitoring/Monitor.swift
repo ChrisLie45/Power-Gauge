@@ -30,6 +30,9 @@ enum MonitorEvent {
 /// their own.
 final class Monitor {
   var onEvent: ((MonitorEvent) -> Void)?
+  /// The processor family being read: what powermetrics is asked for, and how its samples and
+  /// macOS's limits are read.
+  let platform: Platform
   /// EXPERIMENTAL, off unless turned on: whether to read the kernel's statistics first, with no
   /// password.
   ///
@@ -50,6 +53,13 @@ final class Monitor {
     KernelStats.open
 
   private var sampler: KernelSampler?
+
+  /// Creates a monitor for a processor family.
+  ///
+  /// - Parameter platform: The processor family whose readings it reads.
+  init(platform: Platform) {
+    self.platform = platform
+  }
 
   /// Forgets why the kernel's statistics failed, so that the next start tries them again, as when
   /// the user chooses them again.
@@ -169,7 +179,11 @@ final class Monitor {
     let stop = Monitor.stopFilePath(session: session)
     stopFile = stop
     emit(.prompting)
-    let shell = RootScript.text(appPID: ProcessInfo.processInfo.processIdentifier, stopFile: stop)
+    let shell = RootScript.text(
+      appPID: ProcessInfo.processInfo.processIdentifier,
+      stopFile: stop,
+      argumentSets: platform.powermetricsArguments
+    )
     let (run, prefix) = (runScript, folderPrefix)
     DispatchQueue.global().async {
       let (status, out) = run(shell)
@@ -276,7 +290,7 @@ final class Monitor {
         if count == 1 {
           DispatchQueue.main.async { if self.session == session { self.firstSample = document } }
         }
-        guard var sample = Powermetrics.parse(document) else {
+        guard var sample = platform.parse(document) else {
           // Say so if the first few documents cannot be read.
           if count == Monitor.unreadableDocuments {
             DispatchQueue.main.async {
@@ -291,7 +305,7 @@ final class Monitor {
         lastTicks = ticks
         sample.memory = ThisMac.memoryInUse()
         sample.arrived = ProcessInfo.processInfo.systemUptime
-        let power = CPUPowerStatus.read()
+        let power = platform.macOSLimits()
         DispatchQueue.main.async {
           guard self.session == session else { return }
           self.samples += 1

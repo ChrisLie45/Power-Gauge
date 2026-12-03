@@ -53,15 +53,12 @@ enum RootScript {
   ///
   /// It starts one powermetrics that streams plist samples into a named pipe there. A watcher stops
   /// it and removes the folder once the app is gone, or as soon as the stop file exists.
-  /// powermetrics is asked for as much as it may give and as little as it must: `gpu_power` adds
-  /// the integrated GPU, smc adds temperature and fan speed, `--show-extra-power-info` splits the
-  /// package's power into cores, graphics and memory, and `--hide-cpu-duty-cycle` leaves out
-  /// per-CPU tables this app never reads, which are most of each sample. If powermetrics rejects a
-  /// set of arguments and exits, the loop goes on to the next, plainer set, giving up the GPU
-  /// sampler before the two options and those before the temperature sampler. One that had been
-  /// running for 3 s or more before it exited did not reject its arguments, so the loop ends there
-  /// and the stream with it, instead of carrying on with fewer readings. When stopped, the loop's
-  /// shell stops whichever powermetrics it last started, and any it has just started too.
+  /// powermetrics is asked for the platform's sets of arguments in turn
+  /// (`Platform.powermetricsArguments`): if it rejects a set and exits, the loop goes on to the
+  /// next, plainer set. One that had been running for 3 s or more before it exited did not reject
+  /// its arguments, so the loop ends there and the stream with it, instead of carrying on with
+  /// fewer readings. When stopped, the loop's shell stops whichever powermetrics it last started,
+  /// and any it has just started too.
   ///
   /// The password prompt can be answered after the app has gone, and then nothing would ever open
   /// the pipe to read it. Opening it to write waits for a reader, and a shell waiting there leaves
@@ -72,21 +69,21 @@ enum RootScript {
   /// - Parameters:
   ///   - appPID: The app's process ID; powermetrics stops when that process ends.
   ///   - stopFile: The file whose existence stops powermetrics.
-  static func text(appPID: Int32, stopFile: String) -> String {
+  ///   - argumentSets: The sets of powermetrics arguments to try in turn, the most readings first.
+  ///     Each goes between double quotes, so none may contain one.
+  static func text(appPID: Int32, stopFile: String, argumentSets: [String]) -> String {
     let sampleIntervalMS = 1000
     let acceptedAfterSeconds = 3
     // The stop file is the user's own, so the root side only ever asks whether it exists.
     // Its path goes between single quotes, with any quote in it written as '\''.
     let notStopped = "[ ! -e '\(stopFile.replacingOccurrences(of: "'", with: "'\\''"))' ]"
+    let sets = argumentSets.map { "\"\($0)\"" }.joined(separator: " ")
     return """
       /bin/kill -0 \(appPID) 2>/dev/null || exit 1; \
       D=$(/usr/bin/mktemp -d /tmp/powergauge.XXXXXX) || exit 1; /bin/chmod 755 "$D"; \
       /usr/bin/mkfifo -m 644 "$D/stream" || exit 1; \
       ( ( trap 'kill $C $(jobs -p) 2>/dev/null; exit 0' TERM; exec > "$D/stream"; \
-      for A in "cpu_power,gpu_power,smc --show-extra-power-info --hide-cpu-duty-cycle" \
-      "cpu_power,gpu_power,smc --hide-cpu-duty-cycle" \
-      "cpu_power,smc --show-extra-power-info --hide-cpu-duty-cycle" \
-      "cpu_power,smc --hide-cpu-duty-cycle" "cpu_power,smc" "cpu_power"; do \
+      for A in \(sets); do \
       \(notStopped) || break; S=$(/bin/date +%s); \
       /usr/bin/nice -n 10 /usr/bin/powermetrics --samplers $A -f plist -b 1 \
       -i \(sampleIntervalMS) 2>> "$D/error.txt" & C=$!; wait $C; \

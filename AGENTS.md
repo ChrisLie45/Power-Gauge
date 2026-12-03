@@ -72,6 +72,11 @@ settles a choice, add it to that doc's decisions.
     summary doesn't cover them.
   - **Everything else:** `//`, never `/* */`. A comment on a group of declarations stays `//`,
     since `///` would attach to the first only.
+- **What differs by processor family goes behind `Platform`.** Code that every family shares asks
+  its platform (`Platform/Platform.swift`) and never checks which family it is on. Each family's
+  code lives in its own folder (`Intel/`) and doesn't use another's. A new difference becomes a
+  requirement of the protocol. The exceptions still to move are listed in
+  [docs/architecture.md](docs/architecture.md).
 - **No dependencies; Intel only; macOS 11 and later.** It must build with Swift 5.4, so gate
   newer SDK features with `#if compiler(>=…)` as well as `#available`.
 

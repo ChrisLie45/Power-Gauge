@@ -1,4 +1,4 @@
-# CPU readings: `Monitoring/`, `Powermetrics/`, `Kernel/`
+# CPU readings: `Monitoring/`, `Powermetrics/`, `Intel/`
 
 ## powermetrics (default)
 
@@ -7,13 +7,13 @@ start.
 
 - **Pipe:** the script creates a root-owned `/tmp/powergauge.XXXXXX` folder with a named pipe in
   it, and starts one `powermetrics -f plist -i 1000` writing to the pipe.
-- **Arguments:** if powermetrics rejects its arguments (exits within 3 s), the script retries
-  with plainer ones.
+- **Arguments:** the platform's sets, most readings first (`Platform.powermetricsArguments`). If
+  powermetrics rejects a set (exits within 3 s), the script retries with the next, plainer one.
 - **Stopping:** a watcher stops powermetrics and removes the folder when the app's process ends
   or its stop file appears.
 - **Reading:** `Monitor` reads the pipe on its own thread. `PlistStream` splits the stream after
-  each `</plist>`, dropping the NULs and newlines between documents, and `Powermetrics.parse`
-  turns each document into a `Sample`.
+  each `</plist>`, dropping the NULs and newlines between documents, and the platform's parser
+  (`IntelPowermetrics.parse` on Intel) turns each document into a `Sample`.
 - **Malformed numbers:** non-finite readings are left out. PROCHOT counts must fit in an `Int`
   exactly, so a malformed count cannot crash the parser during conversion.
 - **Errors:** powermetrics' complaints go to `error.txt` in the folder, and are shown if no

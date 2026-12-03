@@ -11,6 +11,7 @@ enum DiagnosticReport {
   /// There is nothing personal in it: no names, accounts, files or processes.
   ///
   /// - Parameters:
+  ///   - platform: The processor family whose readings the app shows.
   ///   - gpus: The GPUs found.
   ///   - machine: This Mac's model, processor and memory.
   ///   - state: The state of monitoring, or nil to leave it out.
@@ -20,6 +21,7 @@ enum DiagnosticReport {
   ///   - powermetricsErrors: What powermetrics complained of, if it has run.
   ///   - firstSample: The first sample powermetrics gave, as it wrote it.
   static func make(
+    platform: Platform,
     gpus: [GPU],
     machine: MachineInfo = .current,
     state: MonitorState?,
@@ -45,7 +47,7 @@ enum DiagnosticReport {
         + (machine.baseMHz.map { String(format: "%.2f GHz", $0 / Units.mhzPerGHz) } ?? "unknown")
         + String(format: ", %d CPUs; memory %.1f GB", ThisMac.cpuCount, machine.memoryGB)
     )
-    let power = CPUPowerStatus.read()
+    let power = platform.macOSLimits()
     func show(_ value: Int?) -> String { value.map(String.init) ?? "none recorded" }
     let ceiling = power.ceilingMHz.map { String(format: "%.1f GHz", $0 / Units.mhzPerGHz) }
     lines.append(
@@ -53,20 +55,7 @@ enum DiagnosticReport {
         + "\(show(power.schedulerLimit)) %, CPUs \(show(power.availableCPUs)); Low Power Mode "
         + "\(power.lowPowerMode ? "on" : "off"); frequency ceiling \(ceiling ?? "unknown")"
     )
-    let xcpm = [
-      "hard_plimit_max_100mhz_ratio",
-      "soft_plimit_max_100mhz_ratio",
-      "lpm_plimit_max_100mhz_ratio",
-      "cpu_thermal_level",
-      "gpu_thermal_level",
-      "lpm_enabled",
-    ]
-    lines.append(
-      "Kernel power management: "
-        + xcpm.map { "\($0) \(Sysctl.int("machdep.xcpm." + $0).map(String.init) ?? "?")" }.joined(
-          separator: ", "
-        )
-    )
+    lines += platform.reportPowerManagementLines()
     lines.append(
       "GPU busy-time counters (IOReport): "
         + "\(GPUBusyCounters.shared == nil ? "unavailable" : "available")"
@@ -81,19 +70,7 @@ enum DiagnosticReport {
         + (source.map { $0 == .kernel ? "the kernel's power statistics" : "powermetrics" }
           ?? "not started yet")
     )
-    lines.append(
-      "Kernel's power statistics: "
-        + (kernelProblem.map { "not used, because \($0)" }
-          ?? (source == .kernel ? "in use" : "not tried yet"))
-        + "; base clock "
-        + (KernelStats.baseMHz.map { String(format: "%.0f MHz", $0) } ?? "unknown")
-        + "; SMC CPU temperature "
-        + (KernelStats.temperatureKeys.first { SMC.shared.value($0) != nil }.map { "from \($0)" }
-          ?? "under none of \(KernelStats.temperatureKeys.joined(separator: ", "))")
-        + ", fan "
-        + (KernelStats.fanKeys.first { SMC.shared.value($0) != nil }.map { "from \($0)" }
-          ?? "under neither of \(KernelStats.fanKeys.joined(separator: ", "))")
-    )
+    lines += platform.reportReadingsLines(source: source, kernelProblem: kernelProblem)
     if let errors = powermetricsErrors, !errors.isEmpty {
       lines.append("powermetrics said: \(errors)")
     }

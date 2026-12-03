@@ -132,26 +132,7 @@ extension AppDelegate: NSMenuDelegate {
   private func statusLines() -> [String] {
     var lines: [String] = []
     switch dashboard.state {
-    case .running(let limits):
-      if let sample = latest?.sample, let average = sample.systemMHz {
-        let fastest = sample.peakMHz ?? average
-        lines.append(
-          String(
-            format: "Fastest core %.2f GHz, average %.2f GHz",
-            fastest / Units.mhzPerGHz,
-            average / Units.mhzPerGHz
-          )
-        )
-        var heat: [String] = []
-        if let celsius = sample.cpuTempC { heat.append(String(format: "CPU die %.0f °C", celsius)) }
-        if let fan = sample.fanRPM { heat.append(String(format: "fan %.0f rpm", fan)) }
-        if !heat.isEmpty { lines.append(heat.joined(separator: ", ")) }
-        if let watts = sample.packageWatts { lines.append(String(format: "Package %.1f W", watts)) }
-      }
-      lines.append(limits.summary)
-      if !limits.gpu.isEmpty {
-        lines.append("Intel GPU limited: " + limits.gpu.joined(separator: ", "))
-      }
+    case .running(let limits): lines += platform.statusLines(latest?.sample, limits: limits)
     case .prompting: lines.append("Waiting for administrator password…")
     case .waiting: lines.append("Waiting for first sample…")
     case .failed(let text): lines.append(text)

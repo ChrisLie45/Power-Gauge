@@ -20,7 +20,7 @@ extension TestModes {
     }
     print("documents:", documents.count)
     for document in documents {
-      guard let sample = Powermetrics.parse(document) else {
+      guard let sample = IntelPowermetrics.parse(document) else {
         print("unparseable document")
         continue
       }
@@ -66,7 +66,7 @@ extension TestModes {
   static func csvCheckMode(_ path: String) -> Never {
     var stream = PlistStream()
     let samples = stream.append((try? Data(contentsOf: URL(fileURLWithPath: path))) ?? Data())
-      .compactMap { Powermetrics.parse($0) }
+      .compactMap { IntelPowermetrics.parse($0) }
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(
       "powergauge-csv-check-\(getpid()).csv"
@@ -76,6 +76,7 @@ extension TestModes {
       let recorder = try Recorder(
         url: out,
         gpus: MadeUp.gpus(),
+        platform: IntelPlatform(layout: .skylake),
         cpus: 16,
         timeZone: TimeZone(identifier: "UTC")!,
         started: start
@@ -167,7 +168,7 @@ extension TestModes {
     var limits: [String: [String: Int]] = [:]
     var counts: [String: Int] = [:]
     for document in documents {
-      guard let sample = Powermetrics.parse(document),
+      guard let sample = IntelPowermetrics.parse(document),
         let root = try? PropertyListSerialization.propertyList(
           from: document,
           options: [],

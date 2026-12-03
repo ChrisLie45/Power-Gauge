@@ -50,15 +50,46 @@ flowchart LR
 |---|---|
 | `App/` | `main`, the `--help` text (`Usage`), and `AppDelegate` with an extension for each part of the app |
 | `Monitoring/` | Starting and stopping the readings, and one second's sample |
-| `Powermetrics/` | Reading powermetrics' samples, and the script that runs as root |
-| `Kernel/` | The experimental kernel readings |
+| `Platform/` | The `Platform` protocol: what differs from one processor family to another |
+| `Intel/` | Intel Macs: `IntelPlatform`, its powermetrics parser, limits and limit bits by processor generation, and the experimental kernel readings (`Intel/Kernel/`) |
+| `Powermetrics/` | The script that runs powermetrics as root, and splitting its stream into documents |
 | `Hardware/` | What macOS reports without privileges, the SMC, and the GPUs |
-| `Limits/` | What is limiting the CPU, of what kind, and the limit bits by processor generation |
+| `Limits/` | What is limiting the CPU and of what kind, as every platform reports it |
 | `Recording/` | The CSV recording |
 | `Report/` | The diagnostic report |
 | `Views/` | The dashboard, its cards and their chart rows |
 | `TestModes/` | The test modes `scripts/test.sh` runs, and the made-up hardware they use |
 | `Units.swift` | Unit conversions |
+
+## Platforms
+
+Everything about the readings that depends on the processor family is behind one protocol,
+`Platform` (`Platform/Platform.swift`). Code that every family shares asks its platform, and
+never checks which family it is on. Each family's code lives in its own folder and doesn't use
+another's; the app builds as one module, so that is a convention the compiler doesn't enforce.
+Intel Macs are `IntelPlatform` (`Intel/`).
+
+| Requirement | Runs on | What it does |
+|---|---|---|
+| `powermetricsArguments` | Main | The sets of arguments the root script tries in turn |
+| `parse(_:)` | powermetrics thread | Reads one plist document as a `Sample` |
+| `macOSLimits()` | powermetrics thread | Reads macOS's limits beside each sample |
+| `addSensorReadings(to:)` | Main | Adds what is read beside each sample, such as the SMC's core temperatures |
+| `limits(of:macOS:)` | Main | Works out what is limiting the CPU |
+| `recordingColumns`, `recordingCells(_:)` | Main, recorder queue | A CPU sample's CSV columns and cells |
+| `statusLines(_:limits:)` | Main | The menu bar menu's lines about the CPU |
+| `reportPowerManagementLines()`, `reportReadingsLines(source:kernelProblem:)` | Main | The diagnostic report's lines about the processor |
+
+- **One platform per run:** `AppDelegate.init(platform:)` takes it and hands it to `Monitor`,
+  `Dashboard`, each `Recorder` and the diagnostic report. Test modes pass the one they check:
+  `--snapshot` fixes `IntelPlatform`'s limit bit layout, so its pictures don't depend on the Mac.
+- **A platform holds no state that changes,** since it is used from several threads.
+- **Not yet behind it:**
+  - `Monitor` still starts the kernel readings itself, since only Intel has them.
+  - The CPU card's rows and captions (`Dashboard`, `Dashboard+Readings`, `Dashboard+Captions`)
+    still read Intel's fields of `Sample`.
+  - The test modes that check Intel parsing, limits and kernel readings call Intel's code
+    directly.
 
 ## Building
 
@@ -145,12 +176,12 @@ sequenceDiagram
   participant Rd as Reader<br/>(powermetrics thread or KernelSampler queue)
   participant M as Main thread
   participant Rc as Recorder queue
-  Rd->>Rd: Powermetrics.parse, or KernelStats.sample
-  Rd->>Rd: add memory, CPU utilisation (CPUTicks),<br/>macOS's limits (CPUPowerStatus), arrival time
+  Rd->>Rd: Platform.parse, or KernelStats.sample
+  Rd->>Rd: add memory, CPU utilisation (CPUTicks),<br/>macOS's limits (Platform.macOSLimits), arrival time
   Rd->>M: MonitorEvent.sample, dropped if the session changed
   Note over M: Kernel source: add CPU temperature and fan from the SMC
-  M->>M: add each core's temperature from the SMC
-  M->>M: CPULimits from the sample and macOS's limits
+  M->>M: Platform.addSensorReadings: each core's temperature from the SMC
+  M->>M: Platform.limits, from the sample and macOS's limits
   M->>M: Dashboard.apply, each ChartPanel.push
   M->>Rc: Recorder.write, with GPU readings ≤ 2 s old
   M->>M: updateStatusItem
@@ -180,7 +211,7 @@ sequenceDiagram
 | Thread | What runs there | How it hands back |
 |---|---|---|
 | Main | The UI, the SMC, `Monitor`'s state, the GPU timer, `AppDelegate` | |
-| powermetrics, a global queue | `RootScript.runAsAdministrator` waiting on `osascript`'s prompt, then `Monitor.readStream`: blocking reads on the pipe, `PlistStream`, `Powermetrics.parse` | `DispatchQueue.main.async`, checked against the session |
+| powermetrics, a global queue | `RootScript.runAsAdministrator` waiting on `osascript`'s prompt, then `Monitor.readStream`: blocking reads on the pipe, `PlistStream`, `Platform.parse` | `DispatchQueue.main.async`, checked against the session |
 | Opening the kernel readings, a global queue | `KernelStats.open`: the `--kernel-probe` child process (up to 5 s), then test readings to find the record layout | `DispatchQueue.main.async`, checked against the session |
 | KernelSampler queue | The kernel call every 10 ms, bursts, and each second's `KernelStats.sample` | `onSample` and `onGiveUp` on the main queue |
 | Recorder queue | Formatting and writing CSV rows, with `F_FULLFSYNC` for files | `onError` on the main queue |
@@ -207,6 +238,7 @@ properties:
 | `Monitor.openKernel` | `KernelStats.open` | This Mac's kernel first, where it can be read, then made-up kernel readings (`MadeUpKernel`) |
 | `AppDelegate.confirmKernel` | An alert | Answers without one |
 | `AppDelegate.persists` | `true` | `false`, so no settings are written |
+| `AppDelegate.platform` | `IntelPlatform()` | The same |
 
 The app check reads this Mac's real GPUs. `MadeUp` supplies the made-up GPUs and readings of
 `--snapshot` and `--csv-check`, the same on any Mac. To make new code testable, add a property
