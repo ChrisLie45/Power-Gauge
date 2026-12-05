@@ -5,7 +5,8 @@ extension AppleSiliconPlatform {
   /// `recordingCells` fills them.
   ///
   /// They don't depend on the chip, as the header is written before the first sample arrives; each
-  /// CPU's clock, its cluster's, is in the per-CPU columns that follow.
+  /// CPU's clock, its cluster's, is in the per-CPU columns that follow. The core temperature is
+  /// the hottest core's, and the fan the fastest fan's, both from the SMC.
   private static let columns = [
     "Combined (W)",
     "CPU (W)",
@@ -17,6 +18,9 @@ extension AppleSiliconPlatform {
     "GPU clock (MHz)",
     "GPU active (%)",
     "Thermal pressure",
+    "Core temp max (C)",
+    "Fan (rpm)",
+    "Low Power Mode",
     "CPU utilization (%)",
     "Memory used (GB)",
     "Memory compressed (GB)",
@@ -42,6 +46,9 @@ extension AppleSiliconPlatform {
       CSVCell.number(chip.gpuMHz, places: 0),
       CSVCell.number(chip.gpuActive.map { $0 * 100 }, places: 1),
       chip.thermalPressure ?? "",
+      CSVCell.number(chip.cpuTempC, places: 1),
+      CSVCell.number(chip.fanRPM, places: 0),
+      readings.power.map { CSVCell.flag($0.lowPowerMode) } ?? "",
       CSVCell.number(readings.utilization, places: 1),
       CSVCell.number(sample.memory?.used, places: 3),
       CSVCell.number(sample.memory?.compressed, places: 3),

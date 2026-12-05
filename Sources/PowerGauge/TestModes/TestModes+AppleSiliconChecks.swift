@@ -56,6 +56,23 @@ extension TestModes {
     exit(0)
   }
 
+  /// Prints the SMC temperature keys of each chip named, as `machdep.cpu.brand_string` names it, or
+  /// that the chip isn't in the table.
+  ///
+  /// - Parameter brands: The chips' names, such as "Apple M1 Max".
+  static func chipKeysMode(_ brands: [String]) -> Never {
+    for brand in brands {
+      guard let keys = AppleSiliconSensors.keys(brand: brand) else {
+        print("\(brand): not in the table")
+        continue
+      }
+      print(
+        "\(brand): CPU \(keys.cpu.joined(separator: " ")); GPU \(keys.gpu.joined(separator: " "))"
+      )
+    }
+    exit(0)
+  }
+
   /// Records the samples from a Mac with Apple Silicon to a CSV file as the app would, with no GPUs
   /// of the app's own beside them, and prints the file.
   ///
@@ -81,10 +98,16 @@ extension TestModes {
       for (index, parsed) in samples.enumerated() {
         var sample = parsed
         sample.memory = (18.25, 2.5, index == 0 ? nil : 0.75)
+        // The SMC's readings, which a sample gets on the Mac it is read on, made up; the first
+        // sample has none, as on a chip the app has no keys for and a Mac with no fans.
+        if index > 0 {
+          sample.appleSilicon.cpuTempC = 57.5 + Double(index)
+          sample.appleSilicon.fanRPM = index == 1 ? 0 : 2400
+        }
         let cpu = Recorder.CPUReadings(
           sample: sample,
           utilization: index == 0 ? nil : 42.5,
-          power: nil,
+          power: index == 0 ? nil : CPUPowerStatus(lowPowerMode: index == 2),
           limits: platform.limits(of: sample, macOS: nil)
         )
         recorder.write(cpu: cpu, gpu: nil, at: start.addingTimeInterval(Double(index) + 1))

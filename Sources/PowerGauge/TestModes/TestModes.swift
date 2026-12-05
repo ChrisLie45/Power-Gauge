@@ -25,13 +25,14 @@ enum TestModes {
     if let folder = CommandLine.value(after: "--survey-check") { surveyCheckMode(folder) }
     // Prints the diagnostic report, with the powermetrics sample in the file given, if any.
     if let index = arguments.firstIndex(of: "--report") {
+      let platform = PlatformChoice.thisMac()
       let sample =
         arguments.count > index + 1
         ? try? Data(contentsOf: URL(fileURLWithPath: arguments[index + 1])) : nil
       print(
         DiagnosticReport.make(
-          platform: PlatformChoice.thisMac(),
-          gpus: GPU.findAll(),
+          platform: platform,
+          gpus: GPU.findAll(integratedTemperatureKeys: platform.integratedGPUTemperatureKeys),
           state: nil,
           source: nil,
           gpuUtilization: .driver,
@@ -48,6 +49,9 @@ enum TestModes {
     if let index = arguments.firstIndex(of: "--classify") {
       for name in arguments.dropFirst(index + 1) { print("\(name): \(LimitKind.of(name))") }
       exit(0)
+    }
+    if let index = arguments.firstIndex(of: "--chip-keys") {
+      chipKeysMode(Array(arguments.dropFirst(index + 1)))
     }
     if let seconds = CommandLine.value(after: "--gpu-load").flatMap(Double.init) {
       gpuLoadMode(seconds: seconds, integrated: arguments.contains("integrated"))

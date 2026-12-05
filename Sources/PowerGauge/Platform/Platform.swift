@@ -45,6 +45,11 @@ protocol Platform {
   /// - Parameter sample: The sample to add them to.
   func addSensorReadings(to sample: inout Sample)
 
+  /// The SMC keys of the integrated GPU's temperature, of which the hottest is its reading.
+  ///
+  /// Read with the GPUs' readings, on the main thread. Empty where it has none of its own.
+  var integratedGPUTemperatureKeys: [String] { get }
+
   /// Works out what is limiting the CPU from a sample and macOS's limits.
   ///
   /// - Parameters:

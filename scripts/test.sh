@@ -12,6 +12,8 @@
 #   csv        recording the stream writes Tests/expected/recording.csv
 #   parse-m1max-…, csv-m1max-…  each Apple Silicon sample in Tests/fixtures/apple-silicon reads
 #              and records as Tests/expected/apple-silicon says
+#   chip-keys  each chip's SMC temperature keys are those Tests/expected/apple-silicon/chip-keys.txt
+#              lists, from Stats' table, and a chip missing from it has none
 #   print      --print-csv prints the stream's samples to standard output, with no window, as
 #              Tests/expected/printed.txt has them, and stops at once on Ctrl-C
 #   platform   --platform names the kind of Mac a --stream comes from, and nothing else
@@ -202,6 +204,9 @@ for SURVEY in Tests/fixtures/survey-*/; do
 done
 # shellcheck disable=SC2046
 check_text limit-kinds Tests/expected/limit-kinds.txt --classify $(grep -v '^#' Tests/limit-reasons.txt)
+check_text chip-keys Tests/expected/apple-silicon/chip-keys.txt --chip-keys "Apple M1" "Apple M1 Max" \
+	"Apple M2 Pro" "Apple M3 Ultra" "Apple M4" "Apple M4 Max" "Apple M5 Pro" "Apple M6 Max" "Apple A18 Pro" \
+	"Apple M4 Ultra" "Apple M7" "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz"
 check_text kernel-windows Tests/expected/kernel-windows.txt --kernel-windows
 check_steps kernel "$APP" --kernel-check
 

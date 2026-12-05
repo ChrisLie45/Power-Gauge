@@ -1,11 +1,11 @@
 import Foundation
 
 /// Macs with Apple Silicon: powermetrics' clusters and their clocks, the power of the CPUs, GPU
-/// and Neural Engine, the GPU's clock and thermal pressure.
+/// and Neural Engine, the GPU's clock and thermal pressure, and the SMC's temperatures and fans
+/// (`AppleSiliconSensors`).
 ///
-/// The SMC's temperatures aren't read yet. Nothing tells the app what limits these processors, so
-/// it says the limits are unknown rather than guess. Its recording is in
-/// `AppleSiliconPlatform+Recording.swift`.
+/// Nothing tells the app what limits these processors, so it says the limits are unknown rather
+/// than guess. Its recording is in `AppleSiliconPlatform+Recording.swift`.
 struct AppleSiliconPlatform: Platform {
   /// The sets of powermetrics arguments, each plainer than the one before.
   ///
@@ -21,10 +21,23 @@ struct AppleSiliconPlatform: Platform {
 
   func parse(_ document: Data) -> Sample? { AppleSiliconPowermetrics.parse(document) }
 
-  /// Returns no limits from macOS, since it gives none of the limits it gives on an Intel Mac.
-  func macOSLimits() -> CPUPowerStatus { CPUPowerStatus() }
+  /// Returns whether Low Power Mode is on, which is all of macOS's limits it gives here: it has
+  /// none of the speed and scheduler limits it gives on an Intel Mac.
+  ///
+  /// Low Power Mode is a reading only, not a limit: what limits these processors waits on a
+  /// survey of one under load.
+  func macOSLimits() -> CPUPowerStatus { CPUPowerStatus.read() }
 
-  func addSensorReadings(to sample: inout Sample) {}
+  /// Adds the hottest CPU core's temperature and the fastest fan from the SMC, which is used from
+  /// the main thread only.
+  ///
+  /// - Parameter sample: The sample to add them to.
+  func addSensorReadings(to sample: inout Sample) {
+    sample.appleSilicon.cpuTempC = AppleSiliconSensors.cpuTemperature()
+    sample.appleSilicon.fanRPM = AppleSiliconSensors.fanRPM()
+  }
+
+  var integratedGPUTemperatureKeys: [String] { AppleSiliconSensors.thisMac?.gpu ?? [] }
 
   func limits(of sample: Sample, macOS: CPUPowerStatus?) -> CPULimits {
     CPULimits(limits: [], known: false, gpu: [])
@@ -42,6 +55,13 @@ struct AppleSiliconPlatform: Platform {
           average / Units.mhzPerGHz
         )
       )
+      let chip = sample.appleSilicon
+      var heat: [String] = []
+      if let celsius = chip.cpuTempC {
+        heat.append(String(format: "Hottest core %.0f °C", celsius))
+      }
+      if let fan = chip.fanRPM { heat.append(String(format: "fan %.0f rpm", fan)) }
+      if !heat.isEmpty { lines.append(heat.joined(separator: ", ")) }
     }
     lines.append(limits.summary)
     return lines
@@ -49,5 +69,8 @@ struct AppleSiliconPlatform: Platform {
 
   func reportPowerManagementLines() -> [String] { [] }
 
-  func reportReadingsLines(source: ReadingsSource?, kernelProblem: String?) -> [String] { [] }
+  /// Returns the SMC's sensors: the chip, and what each of its keys and fans reads.
+  func reportReadingsLines(source: ReadingsSource?, kernelProblem: String?) -> [String] {
+    AppleSiliconSensors.reportLines()
+  }
 }

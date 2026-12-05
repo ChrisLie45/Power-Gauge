@@ -47,6 +47,7 @@ enum Usage {
         --kernel-check                     Read this Mac's kernel for a few seconds
         --gpu-check                        Print this Mac's GPU readings
         --smc <key>...                     Print what SMC keys read
+        --chip-keys <chip>...              Print an Apple chip's SMC temperature keys
         --report [sample file]             Print the diagnostic report
         --gpu-load <seconds> [integrated]  Keep a GPU busy
         --snapshot <png> [options]         Draw the dashboard with made-up readings;

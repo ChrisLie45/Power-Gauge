@@ -3,8 +3,9 @@ import IOKit
 
 /// Read-only access to the System Management Controller, the chip that keeps the Mac's sensor
 /// readings, for what neither powermetrics nor the GPU drivers give: each core's temperature, a
-/// GPU's temperature and power where its driver has none, and with the kernel readings the CPU's
-/// temperature and the fan.
+/// GPU's temperature and power where its driver has none, with the kernel readings the CPU's
+/// temperature and the fan, and on Apple Silicon the temperatures and fans
+/// (`AppleSiliconSensors`).
 ///
 /// Any process may read it. Only the two commands that read are ever sent, never one that writes.
 /// It is used from the main thread only, so it has no locks.
@@ -139,6 +140,15 @@ final class SMC {
     }
   }
 
+  /// The hottest of the keys given that this Mac has, in °C, or nil if none of them reads.
+  ///
+  /// Keys it doesn't have are asked for once only.
+  ///
+  /// - Parameter keys: The temperature keys to read.
+  func hottest(_ keys: [String]) -> Double? {
+    keys.compactMap { value($0) }.filter { $0 > 0 && $0 < SMC.temperatureCeilingC }.max()
+  }
+
   /// A key per physical core, numbered from 0 or from 1 depending on the Mac: TC0C to TC9C, then on
   /// with capital letters, TCAC for core 10, as VirtualSMC, which emulates Macs' SMCs, names them.
   ///
@@ -158,7 +168,8 @@ final class SMC {
   /// How to read a value of one of the types that sensor keys use.
   ///
   /// Those are two-byte big-endian fixed point, signed (`sp78`) or not (`fpe2`), whose last hex
-  /// digit is the number of fraction bits; and little-endian 32-bit floats (`flt `).
+  /// digit is the number of fraction bits; little-endian 32-bit floats (`flt `); and one-byte
+  /// counts (`ui8 `), such as the number of fans.
   ///
   /// - Parameters:
   ///   - type: The key's type code.
@@ -176,6 +187,9 @@ final class SMC {
         let raw = UInt16(bytes[0]) << 8 | UInt16(bytes[1])
         return (signed ? Double(Int16(bitPattern: raw)) : Double(raw)) / Double(1 << fractionBits)
       }
+    }
+    if size == MemoryLayout<UInt8>.size, type == "ui8 " {
+      return { bytes in Double(bytes[0]) }
     }
     if size == MemoryLayout<Float>.size, type == "flt " {
       return { bytes in Double(Float(bitPattern: littleEndian(bytes))) }

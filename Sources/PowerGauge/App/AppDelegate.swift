@@ -95,7 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// - Parameter platform: The processor family whose readings it shows.
   init(platform: Platform) {
     self.platform = platform
-    dashboard = Dashboard(gpus: GPU.findAll(), platform: platform)
+    dashboard = Dashboard(
+      gpus: GPU.findAll(integratedTemperatureKeys: platform.integratedGPUTemperatureKeys),
+      platform: platform
+    )
     monitor = Monitor(platform: platform)
     super.init()
   }

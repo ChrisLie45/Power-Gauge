@@ -42,6 +42,9 @@ struct GPU {
   var nth = 1
   /// Where to read what the driver leaves out.
   var smcKeys: (temperature: String, power: String)?
+  /// The SMC keys of an integrated GPU's temperature, which its driver leaves out, of which the
+  /// hottest is its reading (`Platform.integratedGPUTemperatureKeys`).
+  var temperatureKeys: [String] = []
   /// Its own video memory; nil for one that uses the Mac's memory.
   var memoryGB: Double?
 
@@ -120,6 +123,9 @@ struct GPU {
     // The Intel driver's own unscaled figure, where it gives one, over its busy-time counter.
     let unscaled = integrated && stats[GPU.unscaledUtilization] != nil
     if source == .busyTime, hasBusyCounters, !unscaled { reading.utilization = busy[registryID] }
+    if reading.tempC == nil, !temperatureKeys.isEmpty {
+      reading.tempC = SMC.shared.hottest(temperatureKeys)
+    }
     // Readings outside these ranges are a sensor with nothing to report, not a GPU.
     if let keys = smcKeys {
       if reading.tempC == nil, let celsius = SMC.shared.value(keys.temperature), celsius > 0,
@@ -138,6 +144,8 @@ struct GPU {
     return reading
   }
 
+  /// The Apple GPU driver's count of the Mac's memory the GPU holds.
+  static let appleMemoryInUse = "In use system memory"
   /// The Intel driver's share of time busy at its current clock, not scaled down by the clock.
   static let unscaledUtilization = "Device Utilization % at cur p-state"
   /// The unit of NVIDIA's "GPU Core Utilization": ten-millionths of a percent.
@@ -160,7 +168,8 @@ struct GPU {
   /// taken until the driver trims it. The drivers' own "in use" counts leave the cache out,
   /// but the Intel one is its mapped memory less a cache count that can run ahead, so it can
   /// go below zero. The Intel GPU's mapped memory is its mapping space less what is free
-  /// there: the driver's own "`gartUsedBytes`" is a 32-bit count that wraps every 2 GB.
+  /// there: the driver's own "`gartUsedBytes`" is a 32-bit count that wraps every 2 GB. The
+  /// Apple GPU's is the driver's "In use system memory".
   ///
   /// - Parameters:
   ///   - stats: The driver's `PerformanceStatistics`.
@@ -190,7 +199,7 @@ struct GPU {
     }
     let memory =
       integrated
-      ? mapped
+      ? mapped ?? value(appleMemoryInUse)
       : value("vramUsedBytes")
         ?? value("inUseVidMemoryBytes").map { $0 + (value("orphanedReusableVidMemoryBytes") ?? 0) }
     return GPUReading(

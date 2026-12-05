@@ -20,10 +20,11 @@ start.
 - **Errors:** powermetrics' complaints go to `error.txt` in the folder, and are shown if no
   sample arrives within 6 s.
 
-On Apple Silicon there is no `smc` sampler, so no temperatures or fan, and no limit reasons. The
-app asks for `cpu_power,gpu_power,ane_power,thermal --show-extra-power-info`, the set its M1 Max
-samples were recorded with, and falls back to `cpu_power`. The units differ from Intel's: power is
-in milliwatts, and the GPU's `freq_hz` is in megahertz despite its name.
+On Apple Silicon there is no `smc` sampler, so no temperatures or fan, which come from the SMC
+instead ([hardware-readings.md](hardware-readings.md)), and no limit reasons. The app asks for
+`cpu_power,gpu_power,ane_power,thermal --show-extra-power-info`, the set its M1 Max samples were
+recorded with, and falls back to `cpu_power`. The units differ from Intel's: power is in milliwatts,
+and the GPU's `freq_hz` is in megahertz despite its name.
 
 `--stream <file or pipe>` reads samples from there instead of starting powermetrics, for testing
 and with `--print-csv`.

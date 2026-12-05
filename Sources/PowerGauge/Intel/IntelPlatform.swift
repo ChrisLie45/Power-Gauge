@@ -46,6 +46,10 @@ struct IntelPlatform: Platform {
     sample.intel.coreTempsC = SMC.shared.coreTemperatures()
   }
 
+  /// No keys, since the integrated GPU has no temperature sensor of its own: its temperature is
+  /// the CPU die's.
+  var integratedGPUTemperatureKeys: [String] { [] }
+
   func limits(of sample: Sample, macOS: CPUPowerStatus?) -> CPULimits {
     CPULimits(sample: sample, power: macOS, layout: layout)
   }

@@ -33,6 +33,11 @@ struct AppleSiliconReadings: PlatformReadings {
   var gpuActive: Double?
   /// macOS's thermal pressure, as powermetrics names it, such as "Nominal".
   var thermalPressure: String?
+  /// The hottest CPU core's temperature, from the SMC (`AppleSiliconSensors`), read beside each
+  /// sample.
+  var cpuTempC: Double?
+  /// The fastest fan's speed, from the SMC, read beside each sample; nil on a Mac with no fans.
+  var fanRPM: Double?
 }
 
 extension Sample {

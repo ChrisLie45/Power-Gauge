@@ -14,6 +14,7 @@ starts, right after `Usage.printIfAsked()` handles `--help`. The main ones:
 | `--snapshot` | The dashboard with made-up readings, to a PNG; `--light`, `--dark`, `--hover`, `--mac-pro`… |
 | `--app-check` | The real `AppDelegate` offscreen, with a stand-in for powermetrics, through starting, falling back, recording, stopping and quitting |
 | `--gpu-check`, `--smc`, `--report` | Live readings, for hardware work |
+| `--chip-keys` | Each Apple Silicon chip's SMC temperature keys |
 | `--gpu-load` | Keeps a GPU busy, to load it while watching the readings |
 
 None needs a password, shows anything on screen, or touches saved settings. Look at UI changes
@@ -35,7 +36,9 @@ offscreen with `--snapshot`, not screenshots; there are no picture tests.
   2019 and a 2014 MacBook Pro), recorded with `scripts/throttle-survey.sh`. They are the evidence
   for the throttling rules ([throttling.md](throttling.md)). `Tests/fixtures/apple-silicon/`
   holds an M1 Max's samples, idle and with every core and the GPU busy, which `--parse` and
-  `--csv-check` read with `--platform apple-silicon`; there is no Apple Silicon survey yet.
+  `--csv-check` read with `--platform apple-silicon`; there is no Apple Silicon survey yet. The
+  SMC's readings in the Apple Silicon recording are made up, and `chip-keys` checks the table
+  of each chip's temperature keys, since the SMC itself can't be tested on a build server.
 
 ## CI
 

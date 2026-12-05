@@ -22,7 +22,9 @@ extension TestModes {
   /// range check, and which readings came from them rather than from the driver. Needs no
   /// privileges.
   static func gpuCheckMode() -> Never {
-    let gpus = GPU.findAll()
+    let gpus = GPU.findAll(
+      integratedTemperatureKeys: PlatformChoice.thisMac().integratedGPUTemperatureKeys
+    )
     print("Mac:", ThisMac.model ?? "unknown model")
     let status = CPUPowerStatus.read()
     func show(_ value: Int?) -> String { value.map(String.init) ?? "none recorded" }

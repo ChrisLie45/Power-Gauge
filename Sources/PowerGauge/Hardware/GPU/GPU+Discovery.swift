@@ -16,10 +16,18 @@ extension GPU {
     "MacBookPro11,3": (temperature: "TG0D", power: "PG0R")
   ]
 
+  /// The class of the stand-in that an x86_64 process under Rosetta finds beside the Apple GPU,
+  /// which is no GPU: its model reads "Unknown", and it has a nominal 16 GB of video memory and no
+  /// readings.
+  static let rosettaStandIn = "IOServiceCompatibility"
+
   /// The GPUs with a driver loaded, integrated first.
   ///
-  /// Each make has a colour of its own.
-  static func findAll() -> [GPU] {
+  /// Each make has a colour of its own. The Intel GPU and the Apple GPU are the integrated ones.
+  ///
+  /// - Parameter integratedTemperatureKeys: The SMC keys of the integrated GPU's temperature
+  ///   (`Platform.integratedGPUTemperatureKeys`).
+  static func findAll(integratedTemperatureKeys: [String] = []) -> [GPU] {
     var iterator: io_iterator_t = 0
     // IOKit's default main port, whose named constant needs macOS 12.
     let defaultMainPort: mach_port_t = 0
@@ -41,6 +49,10 @@ extension GPU {
         continue
       }
       let driver = (IOObjectCopyClass(service)?.takeRetainedValue() as String?) ?? ""
+      guard driver != rosettaStandIn else {
+        IOObjectRelease(service)
+        continue
+      }
       // The model name is a property of the PCI device the driver is attached to.
       let model = IORegistryEntrySearchCFProperty(
         service,
@@ -77,6 +89,18 @@ extension GPU {
       if names.contains("intel") {
         integrated.append(
           GPU(name: name, short: "Intel", color: .systemBlue, integrated: true, service: service)
+        )
+      } else if driver.hasPrefix("AGX") {
+        // The Apple GPU's driver, AGXAccelerator and a suffix for the GPU's generation.
+        integrated.append(
+          GPU(
+            name: name,
+            short: "Apple",
+            color: .systemBlue,
+            integrated: true,
+            service: service,
+            temperatureKeys: integratedTemperatureKeys
+          )
         )
       } else if names.contains("amd") || names.contains("radeon") {
         others.append(

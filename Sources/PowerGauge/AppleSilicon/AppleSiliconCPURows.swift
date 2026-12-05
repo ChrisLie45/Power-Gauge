@@ -1,6 +1,7 @@
 import Cocoa
 
-/// A Mac with Apple Silicon's power and temperature rows: the CPUs' power, and no temperature yet.
+/// A Mac with Apple Silicon's power and temperature rows: the CPUs' power, and the hottest core's
+/// temperature with the fastest fan beside it.
 final class AppleSiliconCPURows: CPURows {
   /// The CPU's power.
   let power = ChartPanel(
@@ -11,7 +12,7 @@ final class AppleSiliconCPURows: CPURows {
     step: 20
   )
 
-  /// The CPU's temperature.
+  /// The hottest CPU core's temperature.
   let temperature = ChartPanel(
     title: "Temperature",
     unit: "°C",
@@ -28,9 +29,12 @@ final class AppleSiliconCPURows: CPURows {
     peakMHz: Double,
     frequency: ChartPanel
   ) -> (mhz: Double?, watts: Double?) {
-    power.push([sample.appleSilicon.cpuWatts])
-    temperature.push([nil])
-    return (nil, nil)
+    let chip = sample.appleSilicon
+    power.push([chip.cpuWatts])
+    temperature.push([chip.cpuTempC])
+    temperature.notes =
+      chip.fanRPM.map { [Note(name: "Fan", value: String(format: "%.0f rpm", $0))] } ?? []
+    return (chip.gpuMHz, chip.gpuWatts)
   }
 
   func describe(fromKernel: Bool) {
@@ -39,7 +43,10 @@ final class AppleSiliconCPURows: CPURows {
         + "cpu_power sampler gave no power."
     ]
     temperature.reasons = [
-      0: "Power Gauge doesn't read the CPU's temperature on a Mac with Apple Silicon yet."
+      0: AppleSiliconSensors.thisMac == nil
+        ? "Power Gauge doesn't know where \(AppleSiliconSensors.thisChip ?? "this chip") keeps "
+          + "its cores' temperatures."
+        : "The SMC gave no reading for any of this chip's CPU cores."
     ]
   }
 }

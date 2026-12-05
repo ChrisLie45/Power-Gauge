@@ -71,8 +71,9 @@ never checks which family it is on. Each family's code lives in its own folder a
 another's; the app builds as one module, so that is a convention the compiler doesn't enforce.
 Intel Macs are `IntelPlatform` (`Intel/`), and Macs with Apple Silicon `AppleSiliconPlatform`
 (`AppleSilicon/`). The latter reads powermetrics' clusters, power, GPU and thermal pressure, and
-records them under a header of its own. It doesn't read the SMC's temperatures yet, its window
-rows plot only the CPUs' power, and it reports the limits as unknown.
+the SMC's temperatures and fans by its chip's keys (`AppleSiliconSensors`), and records them under
+a header of its own. Its window rows plot the CPUs' power and the hottest core, and it reports
+the limits as unknown.
 
 | Requirement | Runs on | What it does |
 |---|---|---|
@@ -80,6 +81,7 @@ rows plot only the CPUs' power, and it reports the limits as unknown.
 | `parse(_:)` | powermetrics thread | Reads one plist document as a `Sample` |
 | `macOSLimits()` | powermetrics thread | Reads macOS's limits beside each sample |
 | `addSensorReadings(to:)` | Main | Adds what is read beside each sample, such as the SMC's core temperatures |
+| `integratedGPUTemperatureKeys` | Main | The SMC keys of the integrated GPU's temperature, which `GPU.findAll` hands to it |
 | `limits(of:macOS:)` | Main | Works out what is limiting the CPU |
 | `makeCPURows(machine:gpus:)` | Main | Makes the CPU card's rows that differ by family (`CPURows`): power and temperature, the notes beside the frequency and temperature rows, and why a line is empty |
 | `recordingColumns`, `recordingCells(_:)` | Main, recorder queue | A CPU sample's CSV columns and cells |
@@ -106,7 +108,8 @@ rows plot only the CPUs' power, and it reports the limits as unknown.
   - `SMC` keeps Intel's per-core temperature keys, and `CPUPowerStatus` reads Intel's frequency
     ceiling (`machdep.xcpm`), in the shared `Hardware/` folder.
   - The GPU card's captions call the integrated GPU "the Intel GPU", and so do the Monitor
-    menu's GPU utilisation item and the kernel readings' warning.
+    menu's GPU utilisation item and the kernel readings' warning, though on Apple Silicon the
+    integrated GPU is the Apple GPU.
   - `Limit+Meanings` explains Intel's limit reasons, and the frequency row draws the base clock
     (`MachineInfo.baseMHz`) as its reference line.
   - The `--help` text describes an Intel Mac.
