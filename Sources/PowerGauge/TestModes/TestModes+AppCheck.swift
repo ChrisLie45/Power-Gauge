@@ -39,7 +39,9 @@ extension TestModes {
       attributes: [.posixPermissions: 0o755]
     )
 
-    let app = AppDelegate()
+    // The sample is a 2019 MacBook Pro's, so the app runs as on that Mac, whichever Mac runs the
+    // check.
+    let app = AppDelegate(platform: IntelPlatform(layout: .skylake))
     app.buildWindow()
     app.monitor.onEvent = { [weak app] in app?.handle($0) }
     app.monitor.folderPrefix = work + "/powergauge."
@@ -227,6 +229,7 @@ extension TestModes {
     // From made-up kernel statistics: samples with no password, so with powermetrics never started.
     let kernel = MadeUpKernel()
     app.monitor.openKernel = { .success(kernel.read) }
+    app.monitor.kernelBaseMHz = MadeUp.kernelBaseMHz
     app.start()
     check(
       "kernel start",
@@ -284,7 +287,7 @@ extension TestModes {
       print("FAIL setup: \(fixture) has no frequency, package power, temperature or fan reading")
       exit(1)
     }
-    let reasons = CPULimits(sample: given, power: nil)
+    let reasons = app.platform.limits(of: given, macOS: nil)
     let expected = [
       String(
         format: "Fastest core %.2f GHz, average %.2f GHz",

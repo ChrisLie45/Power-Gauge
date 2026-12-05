@@ -14,8 +14,10 @@ swift format --in-place --recursive Package.swift Sources Tests
 swift format lint --strict --recursive Package.swift Sources Tests   # what CI checks
 ```
 
-**Building and testing needs an Intel Mac** with the Command Line Tools. Elsewhere you can only
-edit: say the change is untested, and leave checking to CI.
+**Building and testing needs a Mac** with the Command Line Tools. The app is universal: a Mac with
+Apple Silicon runs its arm64 slice, and `arch -x86_64 scripts/test.sh --no-build` its x86_64
+one under Rosetta. Live Intel readings (the kernel call, powermetrics' Intel samples, the SMC's
+per-core keys) still need an Intel Mac: say they are untested, and leave checking to CI.
 
 ## Docs
 
@@ -74,10 +76,10 @@ settles a choice, add it to that doc's decisions.
     since `///` would attach to the first only.
 - **What differs by processor family goes behind `Platform`.** Code that every family shares asks
   its platform (`Platform/Platform.swift`) and never checks which family it is on. Each family's
-  code lives in its own folder (`Intel/`) and doesn't use another's. A new difference becomes a
-  requirement of the protocol. The exceptions still to move are listed in
-  [docs/architecture.md](docs/architecture.md).
-- **No dependencies; Intel only; macOS 11 and later.** It must build with Swift 5.4, so gate
+  code lives in its own folder (`Intel/`, `AppleSilicon/`) and doesn't use another's; only
+  `PlatformChoice` names them all. A new difference becomes a requirement of the protocol. The
+  exceptions still to move are listed in [docs/architecture.md](docs/architecture.md).
+- **No dependencies; universal; macOS 11 and later.** It must build with Swift 5.4, so gate
   newer SDK features with `#if compiler(>=…)` as well as `#available`.
 
 ## Practices

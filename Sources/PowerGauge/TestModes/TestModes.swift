@@ -30,7 +30,7 @@ enum TestModes {
         ? try? Data(contentsOf: URL(fileURLWithPath: arguments[index + 1])) : nil
       print(
         DiagnosticReport.make(
-          platform: IntelPlatform(),
+          platform: PlatformChoice.thisMac(),
           gpus: GPU.findAll(),
           state: nil,
           source: nil,

@@ -30,18 +30,26 @@ trap 'rm -rf "$STAGE"' EXIT
 NEW="$STAGE/$(basename "$APP")"
 mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
 
-# Built for macOS 11 so that the checks for newer systems' features are real; the app is Intel-only.
+# Built for macOS 11 so that the checks for newer systems' features are real, and universal: an
+# x86_64 slice for Intel Macs and an arm64 one for Apple Silicon, built one at a time and then put
+# into one executable. Which processor family's readings the app shows is chosen when it starts
+# (Sources/PowerGauge/Platform/PlatformChoice.swift), not by the slice that runs.
 # The kernel's diagnostic call (Sources/CDiag) is C, since Swift has no inline assembly; its
-# header is the Swift sources' bridging header.
+# header is the Swift sources' bridging header. On arm64 it is a stub that never calls.
 CSDK=()
 if [ ${#SDK[@]} -gt 0 ]; then CSDK=(-isysroot "$BIG_SUR_SDK"); fi
-clang -O2 ${CSDK[@]+"${CSDK[@]}"} -target x86_64-apple-macos11.0 -I Sources/CDiag/include -c Sources/CDiag/CDiag.c -o "$STAGE/CDiag.o"
 # The Swift sources are in folders by what they do (see docs/architecture.md's Layout).
 SOURCES=()
 while IFS= read -r FILE; do SOURCES+=("$FILE"); done < <(find Sources/PowerGauge -name '*.swift' | sort)
-swiftc -O ${SDK[@]+"${SDK[@]}"} -target x86_64-apple-macos11.0 -module-name PowerGauge \
-	-import-objc-header Sources/CDiag/include/CDiag.h \
-	"${SOURCES[@]}" "$STAGE/CDiag.o" -o "$NEW/Contents/MacOS/$EXECUTABLE"
+SLICES=()
+for ARCH in x86_64 arm64; do
+	clang -O2 ${CSDK[@]+"${CSDK[@]}"} -target "$ARCH-apple-macos11.0" -I Sources/CDiag/include -c Sources/CDiag/CDiag.c -o "$STAGE/CDiag-$ARCH.o"
+	swiftc -O ${SDK[@]+"${SDK[@]}"} -target "$ARCH-apple-macos11.0" -module-name PowerGauge \
+		-import-objc-header Sources/CDiag/include/CDiag.h \
+		"${SOURCES[@]}" "$STAGE/CDiag-$ARCH.o" -o "$STAGE/$EXECUTABLE-$ARCH"
+	SLICES+=("$STAGE/$EXECUTABLE-$ARCH")
+done
+lipo -create "${SLICES[@]}" -output "$NEW/Contents/MacOS/$EXECUTABLE"
 
 # Icon: Assets.car holds the layered Liquid Glass icon (macOS 26+) and bitmaps for macOS 11-15, found
 # through CFBundleIconName; AppIcon.icns is the flat fallback, found through CFBundleIconFile.

@@ -5,12 +5,14 @@
 #   scripts/test.sh --update     record what the app does now as expected, after a change
 #                                you meant
 # The tests:
+#   universal  the app has an x86_64 slice for Intel Macs and an arm64 one for Apple Silicon
 #   parse      each powermetrics file in Tests/fixtures reads as Tests/expected/parse says: a real
 #              sample, and variants of it as powermetrics gives them with fewer arguments, with
 #              no per-CPU tables, while throttled, and three in one stream
 #   csv        recording the stream writes Tests/expected/recording.csv
 #   print      --print-csv prints the stream's samples to standard output, with no window, as
 #              Tests/expected/printed.txt has them, and stops at once on Ctrl-C
+#   platform   --platform names the kind of Mac a --stream comes from, and nothing else
 #   help       --help and -h print the options and exit, before any test mode or the app
 #   limit-kinds  each limit reason in Tests/limit-reasons.txt is taken for the kind
 #              Tests/expected/limit-kinds.txt says: thermal, power or normal
@@ -30,6 +32,10 @@
 #              monitoring from the kernel, falling back to powermetrics when its readings stop
 #              holding together, menus, the menu bar menu, recording, stop, restart, powermetrics
 #              failing, choosing powermetrics, quitting
+# The Intel tests read Intel samples as an Intel Mac would, whichever Mac runs them: each one
+# that would otherwise take this Mac's platform names Intel's, the test modes in code and the
+# stream here with --platform intel. A Mac with Apple Silicon runs them natively, which catches
+# one that doesn't.
 # A test that logs "Unable to simultaneously satisfy constraints" fails. Nothing is shown on
 # screen, nothing needs privileges, and the app's saved settings are left alone.
 set -euo pipefail
@@ -100,6 +106,15 @@ $(head -20 "$OUT/$NAME.diff")"
 	fi
 }
 
+echo "Build"
+# Every slice of the app is built from the same sources, so the tests run on whichever this Mac
+# picks; a slice left out would otherwise go unnoticed where Rosetta runs the other.
+if [ "$(lipo -archs "$APP" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ]; then
+	pass "universal"
+else
+	fail "universal" "expected x86_64 and arm64 slices, got: $(lipo -archs "$APP" 2>&1)"
+fi
+
 echo "Readings"
 mkdir -p Tests/expected/parse
 for FIXTURE in Tests/fixtures/*.plist; do
@@ -112,8 +127,8 @@ done
 check_text csv Tests/expected/recording.csv --csv-check Tests/fixtures/powermetrics-stream.plist
 # Printing the stream with no window (--print-csv): the CPU columns of the header, then for each
 # sample what came from it, leaving out what the app reads from this Mac as it goes, macOS's
-# limits among them.
-if "$APP" --print-csv --stream Tests/fixtures/powermetrics-stream.plist > "$OUT/printed.csv" 2> "$OUT/printed.err"; then
+# limits among them. The stream is an Intel Mac's, so it is read as one.
+if "$APP" --print-csv --stream Tests/fixtures/powermetrics-stream.plist --platform intel > "$OUT/printed.csv" 2> "$OUT/printed.err"; then
 	{ head -1 "$OUT/printed.csv" | cut -d, -f1-30; awk -F, 'NR > 1 && $3 != ""' "$OUT/printed.csv" | cut -d, -f3-10,28-30; } > "$OUT/printed.txt"
 	if [ $UPDATE -eq 1 ]; then
 		cp "$OUT/printed.txt" Tests/expected/printed.txt
@@ -132,7 +147,7 @@ fi
 mkfifo "$OUT/feed"
 (cat Tests/fixtures/powermetrics-stream.plist; sleep 30) > "$OUT/feed" 2> /dev/null &
 FEEDER=$!
-"$APP" --print-csv --stream "$OUT/feed" > "$OUT/interrupted.csv" 2> "$OUT/interrupted.err" &
+"$APP" --print-csv --stream "$OUT/feed" --platform intel > "$OUT/interrupted.csv" 2> "$OUT/interrupted.err" &
 PRINTER=$!
 sleep 2
 kill -INT $PRINTER
@@ -158,6 +173,19 @@ if "$APP" --print-csv --stream /dev/null --help > "$OUT/help.txt" 2> "$OUT/help.
 	pass "help"
 else
 	fail "help" "expected the same options from --help and -h, and a status of 0; see $OUT/help.txt and help-short.txt: $(cat "$OUT/help.err")"
+fi
+# --platform goes with --stream only, and takes only the names of the platforms there are.
+PLATFORM_ERRORS=""
+for ARGS in "--print-csv --stream /dev/null --platform pentium" "--print-csv --platform intel"; do
+	STATUS=0
+	# shellcheck disable=SC2086
+	"$APP" $ARGS > /dev/null 2>> "$OUT/platform.err" || STATUS=$?
+	[ $STATUS -eq 2 ] || PLATFORM_ERRORS+="$ARGS exited with status $STATUS, not 2; "
+done
+if [ -z "$PLATFORM_ERRORS" ] && "$APP" --print-csv --stream /dev/null --platform apple-silicon > "$OUT/platform.csv" 2>> "$OUT/platform.err"; then
+	pass "platform"
+else
+	fail "platform" "${PLATFORM_ERRORS}see $OUT/platform.err"
 fi
 for SURVEY in Tests/fixtures/survey-*/; do
 	NAME="$(basename "$SURVEY")"

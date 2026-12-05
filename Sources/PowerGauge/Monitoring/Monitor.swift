@@ -52,6 +52,13 @@ final class Monitor {
   var openKernel: () -> Result<() -> KernelStats.Reading?, KernelStats.Unavailable> =
     KernelStats.open
 
+  /// The rate the CPUs' MPERF counts at, which the kernel's statistics are worked out from (see
+  /// `KernelStats.baseMHz`).
+  ///
+  /// The app check gives its made-up statistics' own, since a Mac whose kernel has none, such as
+  /// one with Apple Silicon, has no rate to give.
+  var kernelBaseMHz = KernelStats.baseMHz
+
   private var sampler: KernelSampler?
 
   /// Creates a monitor for a processor family.
@@ -144,7 +151,7 @@ final class Monitor {
   ///   - read: Makes one reading, or gives nil when the call fails.
   ///   - session: The start this is for; what it gives after a later start is dropped.
   private func readKernel(_ read: @escaping () -> KernelStats.Reading?, session: Int) {
-    let sampler = KernelSampler(read: read)
+    let sampler = KernelSampler(read: read, baseMHz: kernelBaseMHz)
     sampler.onSample = { [weak self] sample, util, power in
       guard let self = self, self.session == session else { return }
       var sample = sample

@@ -25,6 +25,11 @@ offscreen with `--snapshot`, not screenshots; there are no picture tests.
   lists every test. Output goes to `build/tests/`.
 - **Child checks:** the kernel, root-script and app checks must exit successfully and report
   results. A crash, an empty report or an AppKit constraint conflict fails the suite.
+- **On any Mac:** the tests of Intel readings name Intel's platform, so they give the same
+  output on a Mac with Apple Silicon, which runs the app's arm64 slice. To test the x86_64 slice
+  there, run the script under Rosetta: `arch -x86_64 scripts/test.sh --no-build`.
+- **`--platform intel`** goes with `--stream` to read an Intel Mac's samples as one, whatever Mac
+  reads them; the print tests pass it.
 - **`--update`** re-records the expected output, for intended changes only.
 - **Test data:** `Tests/fixtures/` holds real powermetrics samples and two throttle surveys (a
   2019 and a 2014 MacBook Pro), recorded with `scripts/throttle-survey.sh`. They are the evidence
@@ -32,9 +37,10 @@ offscreen with `--snapshot`, not screenshots; there are no picture tests.
 
 ## CI
 
-`.github/workflows/build.yml` checks the style, builds, and runs the tests on a macOS 26 Intel
-runner, then tests the same build on macOS 15. Build and test jobs have read-only repository
-access; only the release job can write tags and releases.
+`.github/workflows/build.yml` checks the style, builds the universal app, and runs the tests on a
+macOS 26 Intel runner. It then tests the same build on macOS 15 Intel, and on macOS 26 with Apple
+Silicon, which runs the arm64 slice. A release needs all three to pass. Build and test jobs have
+read-only repository access; only the release job can write tags and releases.
 
 ## Releases
 

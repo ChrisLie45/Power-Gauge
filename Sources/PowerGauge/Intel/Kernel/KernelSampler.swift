@@ -24,16 +24,25 @@ final class KernelSampler {
   static let burstInterval = DispatchTimeInterval.milliseconds(10)
   private static let leeway = DispatchTimeInterval.milliseconds(2)
   private let read: () -> KernelStats.Reading?
+  private let baseMHz: Double?
   private let queue = DispatchQueue(label: "PowerGauge.KernelSampler")
   private var timer: DispatchSourceTimer?
 
-  /// - Parameter read: One call of the kernel's (`KernelStats.Reader.call`).
-  init(read: @escaping () -> KernelStats.Reading?) { self.read = read }
+  /// Creates a sampler that reads with one call.
+  ///
+  /// - Parameters:
+  ///   - read: One call of the kernel's (`KernelStats.Reader.call`).
+  ///   - baseMHz: The rate the CPUs' MPERF counts at (see `KernelStats.baseMHz`).
+  init(read: @escaping () -> KernelStats.Reading?, baseMHz: Double?) {
+    self.read = read
+    self.baseMHz = baseMHz
+  }
 
   func start() {
     guard timer == nil else { return }
     let timer = DispatchSource.makeTimerSource(queue: queue)
     let read = self.read
+    let baseMHz = self.baseMHz
     let secondNanoseconds = UInt64(KernelSampler.interval * Units.nanosecondsPerSecond)
     var primed = false
     var previous: KernelStats.Reading?
@@ -60,7 +69,7 @@ final class KernelSampler {
         return
       }
       if let before = previous {
-        for mhz in KernelStats.activeMHz(from: before, to: now) {
+        for mhz in KernelStats.activeMHz(from: before, to: now, baseMHz: baseMHz) {
           burst = burst.map { min($0.lowerBound, mhz)...max($0.upperBound, mhz) } ?? mhz...mhz
         }
       }
@@ -76,7 +85,7 @@ final class KernelSampler {
         secondStart = (now, ticks)
         burst = nil
       }
-      switch KernelStats.sample(from: start.reading, to: now) {
+      switch KernelStats.sample(from: start.reading, to: now, baseMHz: baseMHz) {
       case .success(var sample):
         badSeconds = 0
         let util = ticks?.utilization(since: start.ticks)

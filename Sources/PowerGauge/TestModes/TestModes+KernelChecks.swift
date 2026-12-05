@@ -178,52 +178,57 @@ extension TestModes {
   /// processor's counters through (a build server's Mac is one), that is expected and passes, with
   /// the reason.
   static func kernelCheckMode() -> Never {
-    let start = Date()
-    switch KernelStats.open() {
-    case .failure(let problem):
-      #if arch(x86_64)
+    #if !arch(x86_64)
+      // Only an Intel processor has the kernel's call, as `KernelStats.open` says here. The
+      // check that reads it isn't built for any other, where it could never run.
+      if case .failure(let problem) = KernelStats.open() {
+        print("ok kernel (not available here: \(problem.reason))")
+      }
+      exit(0)
+    #else
+      let start = Date()
+      switch KernelStats.open() {
+      case .failure(let problem):
         let expected =
           Sysctl.int("sysctl.proc_translated") == 1 || Sysctl.int("kern.hv_vmm_present") == 1
-      #else
-        let expected = true
-      #endif
-      print(
-        expected
-          ? "ok kernel (not available here: \(problem.reason))" : "FAIL kernel: \(problem.reason)"
-      )
-      exit(expected ? 0 : 1)
-    case .success(let read):
-      let opened = Date().timeIntervalSince(start)
-      // A call returns what the one before had the CPUs store, so the first is from any time.
-      _ = read()
-      usleep(KernelStats.Reader.storeDelay)
-      var previous = read()
-      var samples: [Sample] = []
-      for _ in 0..<3 {
-        usleep(500_000)  // half a second
-        guard let earlier = previous, let later = read() else {
-          print("FAIL kernel: a call failed")
-          exit(1)
-        }
-        switch KernelStats.sample(from: earlier, to: later) {
-        case .success(let sample): samples.append(sample)
-        case .failure(let problem):
-          print("FAIL kernel: \(problem.reason)")
-          exit(1)
-        }
-        previous = later
-      }
-      let last = samples.last!
-      print(
-        String(
-          format: "ok kernel (opened in %.2f s; %d CPUs, package %.1f W, average %.0f MHz)",
-          opened,
-          last.coreMHz.count,
-          last.packageWatts ?? 0,
-          last.systemMHz ?? 0
+        print(
+          expected
+            ? "ok kernel (not available here: \(problem.reason))" : "FAIL kernel: \(problem.reason)"
         )
-      )
-      exit(0)
-    }
+        exit(expected ? 0 : 1)
+      case .success(let read):
+        let opened = Date().timeIntervalSince(start)
+        // A call returns what the one before had the CPUs store, so the first is from any time.
+        _ = read()
+        usleep(KernelStats.Reader.storeDelay)
+        var previous = read()
+        var samples: [Sample] = []
+        for _ in 0..<3 {
+          usleep(500_000)  // half a second
+          guard let earlier = previous, let later = read() else {
+            print("FAIL kernel: a call failed")
+            exit(1)
+          }
+          switch KernelStats.sample(from: earlier, to: later) {
+          case .success(let sample): samples.append(sample)
+          case .failure(let problem):
+            print("FAIL kernel: \(problem.reason)")
+            exit(1)
+          }
+          previous = later
+        }
+        let last = samples.last!
+        print(
+          String(
+            format: "ok kernel (opened in %.2f s; %d CPUs, package %.1f W, average %.0f MHz)",
+            opened,
+            last.coreMHz.count,
+            last.packageWatts ?? 0,
+            last.systemMHz ?? 0
+          )
+        )
+        exit(0)
+      }
+    #endif
   }
 }

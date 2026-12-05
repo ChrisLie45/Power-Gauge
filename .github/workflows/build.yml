@@ -2,9 +2,10 @@
 # (made up, and this runner's own where its virtual machine passes them through), the root script
 # with a stand-in for powermetrics, and the whole app offscreen.
 # The app is built on macOS 26, whose SDK gives it that system's look, and is meant to run back
-# to macOS 11; the same build is then tested on macOS 15, the oldest system GitHub runs on Intel.
-# Both are Intel Macs, since the app is built for Intel only.
-# A push to main that passes both, with a version in Resources/Info.plist that has no release yet,
+# to macOS 11. It is universal, and is built and tested on an Intel Mac, which runs its x86_64
+# slice; the same build is then tested on macOS 15, the oldest system GitHub runs on Intel, and on
+# a Mac with Apple Silicon, which runs its arm64 slice.
+# A push to main that passes all three, with a version in Resources/Info.plist that has no release yet,
 # then releases that version, with the app zipped for download.
 name: Build
 on: [push, pull_request]
@@ -73,8 +74,30 @@ jobs:
           name: test-output-macos-15
           path: build/tests
 
+  apple-silicon:
+    needs: build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: PowerGauge.tar.gz
+          path: download
+      - name: Unpack the app
+        run: |
+          mkdir -p build
+          tar -xzf "$(find download -name PowerGauge.tar.gz -type f | head -1)" -C build
+      - name: Test the arm64 slice
+        run: scripts/test.sh --no-build
+      - name: Keep the test output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output-apple-silicon
+          path: build/tests
+
   release:
-    needs: [build, older-macos]
+    needs: [build, older-macos, apple-silicon]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -6,7 +6,8 @@ Reading sources have their own docs: [cpu-readings.md](cpu-readings.md),
 ## At a glance
 
 - **AppKit and Swift, with one C file.** No dependencies, no Xcode project.
-- **Intel only** (x86_64), macOS 11 and later.
+- **Universal** (x86_64 and arm64), macOS 11 and later. Intel Macs are read in full; Apple
+  Silicon so far only for each CPU's clock.
 - **One reading a second.** CPU readings come from powermetrics or the kernel. The app reads the
   GPUs, the SMC and macOS's own figures itself.
 - **`AppDelegate` feeds everything on the main thread:** the window, the menu bar item and any
@@ -50,8 +51,9 @@ flowchart LR
 |---|---|
 | `App/` | `main`, the `--help` text (`Usage`), and `AppDelegate` with an extension for each part of the app |
 | `Monitoring/` | Starting and stopping the readings, and one second's sample |
-| `Platform/` | The `Platform` protocol: what differs from one processor family to another |
+| `Platform/` | The `Platform` protocol, what differs from one processor family to another, and choosing this Mac's (`PlatformChoice`) |
 | `Intel/` | Intel Macs: `IntelPlatform`, its powermetrics parser, limits and limit bits by processor generation, and the experimental kernel readings (`Intel/Kernel/`) |
+| `AppleSilicon/` | Macs with Apple Silicon: `AppleSiliconPlatform`, a stand-in that reads each CPU's clock and leaves the limits unknown |
 | `Powermetrics/` | The script that runs powermetrics as root, and splitting its stream into documents |
 | `Hardware/` | What macOS reports without privileges, the SMC, and the GPUs |
 | `Limits/` | What is limiting the CPU and of what kind, as every platform reports it |
@@ -67,7 +69,10 @@ Everything about the readings that depends on the processor family is behind one
 `Platform` (`Platform/Platform.swift`). Code that every family shares asks its platform, and
 never checks which family it is on. Each family's code lives in its own folder and doesn't use
 another's; the app builds as one module, so that is a convention the compiler doesn't enforce.
-Intel Macs are `IntelPlatform` (`Intel/`).
+Intel Macs are `IntelPlatform` (`Intel/`), and Macs with Apple Silicon `AppleSiliconPlatform`
+(`AppleSilicon/`). The latter is a stand-in so far: powermetrics' `cpu_power` sampler alone, each
+CPU's clock, no CSV columns of its own and the limits unknown, which is what those Macs got from
+the Intel readings under Rosetta.
 
 | Requirement | Runs on | What it does |
 |---|---|---|
@@ -81,14 +86,23 @@ Intel Macs are `IntelPlatform` (`Intel/`).
 | `statusLines(_:limits:)` | Main | The menu bar menu's lines about the CPU |
 | `reportPowerManagementLines()`, `reportReadingsLines(source:kernelProblem:)` | Main | The diagnostic report's lines about the processor |
 
-- **One platform per run:** `AppDelegate.init(platform:)` takes it and hands it to `Monitor`,
-  `Dashboard`, each `Recorder` and the diagnostic report. Test modes pass the one they check:
-  `--snapshot` fixes `IntelPlatform`'s limit bit layout, so its pictures don't depend on the Mac.
+- **Chosen from the Mac, not the slice:** `PlatformChoice.thisMac()` picks Apple Silicon wherever
+  `hw.optional.arm64` reads 1, which it does under Rosetta too, where powermetrics is still Apple
+  Silicon's. `PlatformChoice` is the one place in shared code that names each family.
+- **One platform per run:** `main.swift` passes `PlatformChoice.fromCommandLine()` to
+  `AppDelegate.init(platform:)`, which hands it to `Monitor`, `Dashboard`, each `Recorder` and
+  the diagnostic report. That is this Mac's, unless `--platform` names the Mac a `--stream` file
+  came from.
+- **Tests name theirs:** each test of Intel readings uses `IntelPlatform` whatever Mac it runs on:
+  `--snapshot`, `--csv-check` and `--app-check` in code (with Skylake's limit bit layout, so their
+  output doesn't depend on the Mac), and `scripts/test.sh` with `--platform intel`. A Mac with
+  Apple Silicon runs them natively, which catches a test that takes this Mac's instead.
 - **A platform holds no state that changes,** since it is used from several threads.
 - **Not yet behind it:**
   - The kernel readings, which only Intel has, are wired through shared code: `Monitor` starts
     them, and the Monitor menu's item, its warning (`AppDelegate.confirmKernel`) and the
-    dashboard's status and captions offer and describe them.
+    dashboard's status and captions offer and describe them. So the Monitor menu offers them on
+    Apple Silicon too, where they fail at once and powermetrics takes over.
   - `Sample` still holds Intel's readings beside the shared ones, though only Intel's code reads
     them.
   - `SMC` keeps Intel's per-core temperature keys, and `CPUPowerStatus` reads Intel's frequency
@@ -103,9 +117,10 @@ Intel Macs are `IntelPlatform` (`Intel/`).
 
 ## Building
 
-- **`scripts/build.sh` builds the app.** `clang` compiles `Sources/CDiag/CDiag.c`, and `swiftc`
-  compiles every `.swift` file in `Sources/PowerGauge` as one module, with `CDiag.h` as the
-  bridging header. The script then adds `Info.plist` and the precompiled icon, signs ad hoc, and
+- **`scripts/build.sh` builds the app,** universal. For each of x86_64 and arm64, `clang`
+  compiles `Sources/CDiag/CDiag.c`, and `swiftc` compiles every `.swift` file in
+  `Sources/PowerGauge` as one module, with `CDiag.h` as the bridging header; `lipo` puts the two
+  into one executable. The script then adds `Info.plist` and the precompiled icon, signs ad hoc, and
   replaces the app in `build/` only if every step passed.
 - **`Package.swift` is for editors and `swift build`,** to type-check and index. It doesn't make
   the app bundle.
@@ -114,6 +129,7 @@ Intel Macs are `IntelPlatform` (`Intel/`).
   it uses the compiler's default SDK. Newer SDK features need `#if compiler(>=…)` as well as
   `#available`.
 - **C only where Swift can't:** `CDiag.c` is the one system call, which needs inline assembly.
+  On arm64 it returns without calling, and the kernel readings say they can't be read.
 
 ## Startup
 
@@ -246,9 +262,10 @@ properties:
 | `Monitor.runScript` | `RootScript.runAsAdministrator`, through the admin prompt | Runs the script as the user, with a stand-in for powermetrics |
 | `Monitor.folderPrefix` | `/tmp/powergauge.` | A folder of the test's own |
 | `Monitor.openKernel` | `KernelStats.open` | This Mac's kernel first, where it can be read, then made-up kernel readings (`MadeUpKernel`) |
+| `Monitor.kernelBaseMHz` | `KernelStats.baseMHz` | The made-up readings' own (`MadeUp.kernelBaseMHz`), as a Mac with Apple Silicon has none |
 | `AppDelegate.confirmKernel` | An alert | Answers without one |
 | `AppDelegate.persists` | `true` | `false`, so no settings are written |
-| `AppDelegate.platform` | `IntelPlatform()` | The same |
+| `AppDelegate.platform` | This Mac's (`PlatformChoice`) | `IntelPlatform`, with Skylake's layout, since its sample is a 2019 MacBook Pro's |
 
 The app check reads this Mac's real GPUs. `MadeUp` supplies the made-up GPUs and readings of
 `--snapshot` and `--csv-check`, the same on any Mac. To make new code testable, add a property

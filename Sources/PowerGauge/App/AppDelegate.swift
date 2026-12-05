@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Creates the app for a processor family.
   ///
   /// - Parameter platform: The processor family whose readings it shows.
-  init(platform: Platform = IntelPlatform()) {
+  init(platform: Platform) {
     self.platform = platform
     dashboard = Dashboard(gpus: GPU.findAll(), platform: platform)
     monitor = Monitor(platform: platform)

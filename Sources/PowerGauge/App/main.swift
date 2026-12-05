@@ -9,7 +9,7 @@ Usage.printIfAsked()
 TestModes.run()
 
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate = AppDelegate(platform: PlatformChoice.fromCommandLine())
 app.delegate = delegate
 app.setActivationPolicy(AppDelegate.prints ? .prohibited : .regular)
 app.run()

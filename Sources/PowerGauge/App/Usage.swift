@@ -31,6 +31,9 @@ enum Usage {
         --stream <path>       Read powermetrics samples from a file or pipe instead of
                               starting powermetrics. With --print-csv, exits when the
                               file ends.
+        --platform <name>     With --stream, read the samples as an Intel Mac's
+                              (intel) or as one with Apple Silicon's
+                              (apple-silicon), rather than as this Mac's.
         -h, --help            Show this help.
 
       For development:

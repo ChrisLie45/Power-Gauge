@@ -87,7 +87,7 @@ enum MadeUp {
     seconds: Double,
     nanoseconds: UInt64,
     cpus: Int = 4,
-    baseMHz: Double = KernelStats.baseMHz ?? 2400
+    baseMHz: Double = MadeUp.kernelBaseMHz
   ) -> KernelStats.Reading {
     func energy(_ watts: Double) -> UInt64 {
       UInt64(watts * seconds * countsPerJoule) & UInt64(UInt32.max)
@@ -116,6 +116,10 @@ enum MadeUp {
       cpus: cpuList
     )
   }
+
+  /// The rate the made-up CPUs' MPERF counts at: this Mac's, so that the kernel's statistics read
+  /// as they would here, or that of a 2.4 GHz processor on a Mac whose kernel doesn't give one.
+  static let kernelBaseMHz = KernelStats.baseMHz ?? 2400
 
   // The usual energy unit, 1/2^14 J (bits 8 to 12 of the register read 14), and the counts it makes
   // in a joule.
