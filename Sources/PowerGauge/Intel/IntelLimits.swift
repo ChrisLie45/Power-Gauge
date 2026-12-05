@@ -41,9 +41,9 @@ extension CPULimits {
     cpus: Int = ThisMac.cpuCount,
     layout: LimitBits.Layout = LimitBits.current
   ) {
-    let cores = sample.cpuClipping.flatMap(LimitBits.reading)
-    let graphics = sample.gpuClipping.flatMap(LimitBits.reading)
-    self.init(known: sample.reportsLimits && cores != nil)
+    let cores = sample.intel.cpuClipping.flatMap(LimitBits.reading)
+    let graphics = sample.intel.gpuClipping.flatMap(LimitBits.reading)
+    self.init(known: sample.intel.reportsLimits && cores != nil)
     if let status = power {
       if let speed = status.speedLimit, speed < CPUPowerStatus.unlimited {
         let ceiling =
@@ -63,7 +63,7 @@ extension CPULimits {
         Limit(name: $0, kind: LimitKind.of($0))
       }
     } else {
-      for reason in sample.limits where !reason.hasPrefix(CPULimits.gpuReasonPrefix) {
+      for reason in sample.intel.limits where !reason.hasPrefix(CPULimits.gpuReasonPrefix) {
         let name =
           reason.hasPrefix(CPULimits.cpuReasonPrefix)
           ? String(reason.dropFirst(CPULimits.cpuReasonPrefix.count))
@@ -74,7 +74,7 @@ extension CPULimits {
     if let bits = graphics {
       gpu = LimitBits.now(bits, LimitBits.gpu(layout))
     } else {
-      gpu = sample.limits.filter { $0.hasPrefix(CPULimits.gpuReasonPrefix) }.map {
+      gpu = sample.intel.limits.filter { $0.hasPrefix(CPULimits.gpuReasonPrefix) }.map {
         String($0.dropFirst(CPULimits.gpuReasonPrefix.count))
       }
     }

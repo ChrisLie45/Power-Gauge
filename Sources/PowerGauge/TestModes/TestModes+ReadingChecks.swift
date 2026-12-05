@@ -28,25 +28,26 @@ extension TestModes {
       print("per-CPU MHz (\(sample.coreMHz.count)):", sample.coreMHz)
       print(
         "watts package/cpu/gpu/dram:",
-        sample.packageWatts as Any,
-        sample.cpuWatts as Any,
-        sample.gpuWatts as Any,
-        sample.dramWatts as Any
+        sample.intel.packageWatts as Any,
+        sample.intel.cpuWatts as Any,
+        sample.intel.gpuWatts as Any,
+        sample.intel.dramWatts as Any
       )
-      print("integrated GPU MHz:", sample.gpuMHz as Any)
+      print("integrated GPU MHz:", sample.intel.gpuMHz as Any)
       print(
         "temp C / fan rpm / prochots:",
-        sample.cpuTempC as Any,
-        sample.fanRPM as Any,
-        sample.prochots as Any
+        sample.intel.cpuTempC as Any,
+        sample.intel.fanRPM as Any,
+        sample.intel.prochots as Any
       )
       print(
         "limits:",
-        sample.reportsLimits
-          ? (sample.limits.isEmpty ? "none named" : "\(sample.limits)") : "no package record",
+        sample.intel.reportsLimits
+          ? (sample.intel.limits.isEmpty ? "none named" : "\(sample.intel.limits)")
+          : "no package record",
         "bits:",
-        sample.cpuClipping.map { String(format: "0x%08X", $0) } ?? "none",
-        sample.gpuClipping.map { String(format: "0x%08X", $0) } ?? "none"
+        sample.intel.cpuClipping.map { String(format: "0x%08X", $0) } ?? "none",
+        sample.intel.gpuClipping.map { String(format: "0x%08X", $0) } ?? "none"
       )
       let limits = CPULimits(sample: sample, power: nil, layout: layout)
       print(
@@ -84,7 +85,7 @@ extension TestModes {
       for (index, parsed) in samples.enumerated() {
         var sample = parsed
         sample.memory = (18.25, 2.5, index == 0 ? nil : 0.75)
-        sample.coreTempsC = [61, 63, 72, 66]
+        sample.intel.coreTempsC = [61, 63, 72, 66]
         let power = CPUPowerStatus(
           speedLimit: CPUPowerStatus.unlimited,
           schedulerLimit: CPUPowerStatus.unlimited,
@@ -112,7 +113,9 @@ extension TestModes {
       }
       // A row whose limit registers couldn't be read, which powermetrics gives as -1.
       if var sample = samples.first {
-        (sample.cpuClipping, sample.gpuClipping) = (LimitBits.unreadable, LimitBits.unreadable)
+        (sample.intel.cpuClipping, sample.intel.gpuClipping) = (
+          LimitBits.unreadable, LimitBits.unreadable
+        )
         let cpu = Recorder.CPUReadings(
           sample: sample,
           utilization: 42.5,

@@ -43,7 +43,7 @@ struct IntelPlatform: Platform {
   ///
   /// - Parameter sample: The sample to add them to.
   func addSensorReadings(to sample: inout Sample) {
-    sample.coreTempsC = SMC.shared.coreTemperatures()
+    sample.intel.coreTempsC = SMC.shared.coreTemperatures()
   }
 
   func limits(of sample: Sample, macOS: CPUPowerStatus?) -> CPULimits {

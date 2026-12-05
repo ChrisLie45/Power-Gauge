@@ -79,10 +79,13 @@ final class IntelCPURows: CPURows {
     peakMHz peak: Double,
     frequency: ChartPanel
   ) -> (mhz: Double?, watts: Double?) {
-    power.push([sample.packageWatts, sample.cpuWatts, sample.gpuWatts, sample.dramWatts])
-    let cores = sample.coreTempsC
+    power.push([
+      sample.intel.packageWatts, sample.intel.cpuWatts, sample.intel.gpuWatts,
+      sample.intel.dramWatts,
+    ])
+    let cores = sample.intel.coreTempsC
     temperature.push([
-      sample.cpuTempC,
+      sample.intel.cpuTempC,
       cores.max(),
       cores.isEmpty ? nil : cores.reduce(0, +) / Double(cores.count),
       cores.min(),
@@ -112,7 +115,7 @@ final class IntelCPURows: CPURows {
         )
       ]
     var thermal: [Note] = []
-    if let fan = sample.fanRPM {
+    if let fan = sample.intel.fanRPM {
       thermal.append(Note(name: "Fan", value: String(format: "%.0f rpm", fan)))
     }
     // macOS's speed limit isn't repeated here: the Frequency row's Ceiling is the same limit
@@ -120,7 +123,7 @@ final class IntelCPURows: CPURows {
     // The SMC's count of prochots, which powermetrics does not document: whether per sample
     // or a running total is not known, so it is red only when it has gone up, and it is not
     // the processor's PROCHOT limit reason.
-    if let prochots = sample.prochots {
+    if let prochots = sample.intel.prochots {
       thermal.append(
         Note(
           name: "Prochots",
@@ -131,7 +134,7 @@ final class IntelCPURows: CPURows {
       lastProchots = prochots
     }
     temperature.notes = thermal
-    return (sample.gpuMHz, sample.gpuWatts)
+    return (sample.intel.gpuMHz, sample.intel.gpuWatts)
   }
 
   /// Gives the rows the reasons each of their lines can be empty.

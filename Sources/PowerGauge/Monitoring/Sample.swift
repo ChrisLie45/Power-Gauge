@@ -10,7 +10,15 @@ enum ReadingsSource: String {
   case powermetrics
 }
 
+/// Readings in a sample that only one processor family takes, and only that family's code reads.
+///
+/// Each family keeps them in a type of its own, and reads them through a property of `Sample`
+/// that it adds in its own folder, such as `Sample.intel`.
+protocol PlatformReadings {}
+
 /// The CPU's readings for one second, from powermetrics or, read the same way, from the kernel.
+///
+/// What every family reads is here; the rest is in `details`.
 struct Sample {
   var source = ReadingsSource.powermetrics
   var systemMHz: Double?
@@ -24,26 +32,8 @@ struct Sample {
   var peakMHz: Double? { burstMHz?.upperBound ?? coreMHz.max() ?? systemMHz }
   /// The lowest clock in the second, chosen as `peakMHz` is.
   var lowMHz: Double? { burstMHz?.lowerBound ?? coreMHz.min() ?? systemMHz }
-  var packageWatts: Double?
-  var cpuWatts: Double?
-  /// The integrated GPU's power.
-  var gpuWatts: Double?
-  /// The integrated GPU's average frequency while active.
-  var gpuMHz: Double?
-  var dramWatts: Double?
-  var cpuTempC: Double?
-  /// Each core's temperature, from the SMC (`coreTemperatures`), read beside each sample.
-  var coreTempsC: [Double] = []
-  var fanRPM: Double?
-  var prochots: Int?
-  // The processor's limit reasons (see CPULimits): perf_limit_reasons, the names, which
-  // powermetrics leaves out when there are none; and ia_frq_clipping_cause and
-  // gt_frq_clipping_cause, the same as Intel's bits for the cores and the integrated GPU.
-  var limits: [String] = []
-  var cpuClipping: Int?
-  var gpuClipping: Int?
-  /// Whether the sample has the processor's package record, where they are given.
-  var reportsLimits = false
+  /// The readings only the platform that made the sample reads (see `PlatformReadings`).
+  var details: PlatformReadings?
   /// The Mac's, read beside each sample.
   var memory: (used: Double, compressed: Double, swap: Double?)?
   /// When it was read from the stream, in seconds of uptime, which only go forward.

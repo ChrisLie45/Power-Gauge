@@ -170,7 +170,7 @@ enum KernelStats {
     guard withinPackage(cores, package) else {
       return bad(String(format: "the cores drew %.1f W of the package's %.1f W", cores, package))
     }
-    (sample.packageWatts, sample.cpuWatts) = (package, cores)
+    (sample.intel.packageWatts, sample.intel.cpuWatts) = (package, cores)
     // A processor with no integrated GPU has no graphics counter, and the kernel then gives
     // the cores' figure again.
     if earlier.graphics != earlier.cores || later.graphics != later.cores {
@@ -184,14 +184,14 @@ enum KernelStats {
           )
         )
       }
-      sample.gpuWatts = graphics
+      sample.intel.gpuWatts = graphics
     }
     if memoryInPackageUnit, earlier.memory != absent, later.memory != absent {
       let memory = watts(earlier.memory, later.memory)
       guard memory < Bounds.memoryWatts else {
         return bad(String(format: "the memory drew %.0f W", memory))
       }
-      sample.dramWatts = memory
+      sample.intel.dramWatts = memory
     }
     var aperfTotal = 0.0
     var mperfTotal = 0.0
@@ -233,10 +233,10 @@ enum KernelStats {
     }
     sample.systemMHz = baseMHz * aperfTotal / mperfTotal
     // A register the processor doesn't have reads as all ones, which powermetrics writes as -1.
-    sample.reportsLimits = true
-    sample.cpuClipping =
+    sample.intel.reportsLimits = true
+    sample.intel.cpuClipping =
       later.cpuLimits == absent ? LimitBits.unreadable : Int(later.cpuLimits & UInt64(UInt32.max))
-    sample.gpuClipping =
+    sample.intel.gpuClipping =
       later.gpuLimits == absent ? LimitBits.unreadable : Int(later.gpuLimits & UInt64(UInt32.max))
     return .success(sample)
   }
@@ -269,10 +269,10 @@ enum KernelStats {
   /// The CPU's temperature and the fan's speed, from the SMC (see `temperatureKeys`), on the main
   /// thread, where the SMC is used.
   static func addSMCReadings(to sample: inout Sample) {
-    sample.cpuTempC = temperatureKeys.lazy.compactMap { SMC.shared.value($0) }.first {
+    sample.intel.cpuTempC = temperatureKeys.lazy.compactMap { SMC.shared.value($0) }.first {
       $0 > 0 && $0 < SMC.temperatureCeilingC
     }
-    sample.fanRPM = fanKeys.lazy.compactMap { SMC.shared.value($0) }.first {
+    sample.intel.fanRPM = fanKeys.lazy.compactMap { SMC.shared.value($0) }.first {
       $0 >= 0 && $0 < fanCeilingRPM
     }
   }

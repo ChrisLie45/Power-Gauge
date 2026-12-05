@@ -28,14 +28,16 @@ enum IntelPowermetrics {
       sample.systemMHz = (processor["freq_hz"] as? NSNumber).flatMap {
         $0.doubleValue.isFinite ? $0.doubleValue / Units.hertzPerMHz : nil
       }
-      sample.packageWatts = number("package_watts", in: processor)
-      sample.cpuWatts = number("cpu_watts", in: processor)
-      sample.gpuWatts = number("igpu_watts", in: processor)
-      sample.dramWatts = number("dram_watts", in: processor)
-      sample.reportsLimits = processor["packages"] != nil
-      sample.limits = (find("perf_limit_reasons", in: processor) as? [String]) ?? []
-      sample.cpuClipping = (find("ia_frq_clipping_cause", in: processor) as? NSNumber)?.intValue
-      sample.gpuClipping = (find("gt_frq_clipping_cause", in: processor) as? NSNumber)?.intValue
+      sample.intel.packageWatts = number("package_watts", in: processor)
+      sample.intel.cpuWatts = number("cpu_watts", in: processor)
+      sample.intel.gpuWatts = number("igpu_watts", in: processor)
+      sample.intel.dramWatts = number("dram_watts", in: processor)
+      sample.intel.reportsLimits = processor["packages"] != nil
+      sample.intel.limits = (find("perf_limit_reasons", in: processor) as? [String]) ?? []
+      sample.intel.cpuClipping =
+        (find("ia_frq_clipping_cause", in: processor) as? NSNumber)?.intValue
+      sample.intel.gpuClipping =
+        (find("gt_frq_clipping_cause", in: processor) as? NSNumber)?.intValue
       var cpus: [(cpu: Int, mhz: Double)] = []
       cpuFrequencies(in: processor, into: &cpus)
       sample.coreMHz = cpus.sorted { $0.cpu < $1.cpu }.map { $0.mhz }
@@ -47,12 +49,12 @@ enum IntelPowermetrics {
       hz.doubleValue.isFinite,
       hz.doubleValue > 0
     {
-      sample.gpuMHz = hz.doubleValue / Units.hertzPerMHz
+      sample.intel.gpuMHz = hz.doubleValue / Units.hertzPerMHz
     }
     let smc = root["smc"]
-    sample.cpuTempC = number("cpu_die", in: smc)
-    sample.fanRPM = number("fan", in: smc)
-    sample.prochots = number("num_prochots", in: smc).flatMap { Int(exactly: $0) }
+    sample.intel.cpuTempC = number("cpu_die", in: smc)
+    sample.intel.fanRPM = number("fan", in: smc)
+    sample.intel.prochots = number("num_prochots", in: smc).flatMap { Int(exactly: $0) }
     if sample.systemMHz == nil, !sample.coreMHz.isEmpty {
       sample.systemMHz = sample.coreMHz.reduce(0, +) / Double(sample.coreMHz.count)
     }

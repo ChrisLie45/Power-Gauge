@@ -280,9 +280,9 @@ extension TestModes {
       let given = stream.append((try? Data(contentsOf: URL(fileURLWithPath: fixture))) ?? Data())
         .first.flatMap({ IntelPowermetrics.parse($0) }),
       let average = given.systemMHz,
-      let watts = given.packageWatts,
-      let dieC = given.cpuTempC,
-      let fan = given.fanRPM
+      let watts = given.intel.packageWatts,
+      let dieC = given.intel.cpuTempC,
+      let fan = given.intel.fanRPM
     else {
       print("FAIL setup: \(fixture) has no frequency, package power, temperature or fan reading")
       exit(1)

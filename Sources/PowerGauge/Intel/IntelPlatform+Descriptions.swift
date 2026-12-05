@@ -15,10 +15,14 @@ extension IntelPlatform {
         )
       )
       var heat: [String] = []
-      if let celsius = sample.cpuTempC { heat.append(String(format: "CPU die %.0f °C", celsius)) }
-      if let fan = sample.fanRPM { heat.append(String(format: "fan %.0f rpm", fan)) }
+      if let celsius = sample.intel.cpuTempC {
+        heat.append(String(format: "CPU die %.0f °C", celsius))
+      }
+      if let fan = sample.intel.fanRPM { heat.append(String(format: "fan %.0f rpm", fan)) }
       if !heat.isEmpty { lines.append(heat.joined(separator: ", ")) }
-      if let watts = sample.packageWatts { lines.append(String(format: "Package %.1f W", watts)) }
+      if let watts = sample.intel.packageWatts {
+        lines.append(String(format: "Package %.1f W", watts))
+      }
     }
     lines.append(limits.summary)
     if !limits.gpu.isEmpty {

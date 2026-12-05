@@ -103,8 +103,6 @@ the Intel readings under Rosetta.
     them, and the Monitor menu's item, its warning (`AppDelegate.confirmKernel`) and the
     dashboard's status and captions offer and describe them. So the Monitor menu offers them on
     Apple Silicon too, where they fail at once and powermetrics takes over.
-  - `Sample` still holds Intel's readings beside the shared ones, though only Intel's code reads
-    them.
   - `SMC` keeps Intel's per-core temperature keys, and `CPUPowerStatus` reads Intel's frequency
     ceiling (`machdep.xcpm`), in the shared `Hardware/` folder.
   - The GPU card's captions call the integrated GPU "the Intel GPU", and so do the Monitor
@@ -194,8 +192,10 @@ goes from Waiting straight to Stopped, with its complaints as the reason.
 
 ## One second's sample
 
-A `Sample` is one second of CPU readings, the same struct whichever source made it. It gains
-readings on two threads:
+A `Sample` is one second of CPU readings, the same struct whichever source made it. It holds
+what every family reads (the clocks, memory, arrival time, source); the rest is in its `details`,
+a `PlatformReadings` of the family's own (`IntelReadings`), which only that family's code reads,
+through a property it adds to `Sample` (`sample.intel`). It gains readings on two threads:
 
 ```mermaid
 sequenceDiagram

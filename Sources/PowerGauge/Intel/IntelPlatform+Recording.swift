@@ -39,21 +39,21 @@ extension IntelPlatform {
     func ghz(_ mhz: Double?) -> Double? { mhz.map { $0 / Units.mhzPerGHz } }
     let sample = readings.sample
     let power = readings.power
-    let cores = sample.coreTempsC
+    let cores = sample.intel.coreTempsC
     return [
-      CSVCell.number(sample.packageWatts, places: 2),
-      CSVCell.number(sample.cpuWatts, places: 2),
-      CSVCell.number(sample.gpuWatts, places: 2),
-      CSVCell.number(sample.dramWatts, places: 2),
+      CSVCell.number(sample.intel.packageWatts, places: 2),
+      CSVCell.number(sample.intel.cpuWatts, places: 2),
+      CSVCell.number(sample.intel.gpuWatts, places: 2),
+      CSVCell.number(sample.intel.dramWatts, places: 2),
       CSVCell.number(ghz(sample.peakMHz), places: 3),
       CSVCell.number(ghz(sample.systemMHz), places: 3),
       CSVCell.number(ghz(sample.lowMHz), places: 3),
-      CSVCell.number(sample.cpuTempC, places: 1),
+      CSVCell.number(sample.intel.cpuTempC, places: 1),
       CSVCell.number(cores.max(), places: 1),
       CSVCell.number(cores.isEmpty ? nil : cores.reduce(0, +) / Double(cores.count), places: 1),
       CSVCell.number(cores.min(), places: 1),
-      CSVCell.number(sample.fanRPM, places: 0),
-      CSVCell.whole(sample.prochots),
+      CSVCell.number(sample.intel.fanRPM, places: 0),
+      CSVCell.whole(sample.intel.prochots),
       CSVCell.whole(power?.speedLimit),
       CSVCell.whole(power?.schedulerLimit),
       CSVCell.whole(power?.availableCPUs),
@@ -66,8 +66,8 @@ extension IntelPlatform {
       readings.limits.word,
       readings.limits.names.joined(separator: "; "),
       readings.limits.gpu.joined(separator: "; "),
-      IntelPlatform.bits(sample.cpuClipping),
-      IntelPlatform.bits(sample.gpuClipping),
+      IntelPlatform.bits(sample.intel.cpuClipping),
+      IntelPlatform.bits(sample.intel.gpuClipping),
       sample.source.rawValue,
     ]
   }

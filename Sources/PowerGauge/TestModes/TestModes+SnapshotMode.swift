@@ -105,33 +105,38 @@ extension TestModes {
           2400 + 1300 * sin(phase + Double($0) / 3) + 900 * sin(phase / 3)
         }
         sample.systemMHz = sample.coreMHz.reduce(0, +) / Double(cpus)
-        sample.packageWatts = 35 + 25 * sin(phase / 2)
-        sample.cpuWatts = 28 + 22 * sin(phase / 2)
-        if hasIntegratedGPU { (sample.gpuWatts, sample.gpuMHz) = (2, 500 + 150 * sin(phase / 2)) }
-        sample.dramWatts = 1.5
-        sample.cpuTempC = 70 + 18 * sin(phase / 4)
-        sample.coreTempsC = (0..<cores).map { 66 + 16 * sin(phase / 4 + Double($0) / 5) }
-        sample.fanRPM = 2600
-        sample.prochots = 0
+        sample.intel.packageWatts = 35 + 25 * sin(phase / 2)
+        sample.intel.cpuWatts = 28 + 22 * sin(phase / 2)
+        if hasIntegratedGPU {
+          (sample.intel.gpuWatts, sample.intel.gpuMHz) = (2, 500 + 150 * sin(phase / 2))
+        }
+        sample.intel.dramWatts = 1.5
+        sample.intel.cpuTempC = 70 + 18 * sin(phase / 4)
+        sample.intel.coreTempsC = (0..<cores).map { 66 + 16 * sin(phase / 4 + Double($0) / 5) }
+        sample.intel.fanRPM = 2600
+        sample.intel.prochots = 0
         if flags.contains("--kernel") {
-          (sample.source, sample.gpuMHz, sample.prochots) = (.kernel, nil, nil)
+          (sample.source, sample.intel.gpuMHz, sample.intel.prochots) = (.kernel, nil, nil)
         }
         sample.memory = (18 + 2 * sin(phase / 5), 3 + 0.5 * sin(phase / 3), 0.4)
         let age = count - 1 - slot
         // The processor's limits as its bits: THERMAL (1), VR_TDC (7), ICCMAX/PL4/OTHER (8) and
         // PL1 (10) limiting now, with the integrated GPU's ICCMAX/PL4/OTHER, and as names.
-        sample.reportsLimits = !flags.contains("--unknown-limits")
-        (sample.cpuClipping, sample.gpuClipping) = sample.reportsLimits ? (0, 0) : (nil, nil)
+        sample.intel.reportsLimits = !flags.contains("--unknown-limits")
+        (sample.intel.cpuClipping, sample.intel.gpuClipping) =
+          sample.intel.reportsLimits ? (0, 0) : (nil, nil)
         if flags.contains("--throttled"), age < 15 {
-          (sample.cpuClipping, sample.gpuClipping) = (1 << 1 | 1 << 7 | 1 << 8, 1 << 8)
+          (sample.intel.cpuClipping, sample.intel.gpuClipping) = (1 << 1 | 1 << 7 | 1 << 8, 1 << 8)
         } else if flags.contains("--power-limited")
           || (flags.contains("--throttled") && (60...80).contains(age))
         {
-          (sample.cpuClipping, sample.gpuClipping) = (1 << 8 | 1 << 10, 1 << 8)
+          (sample.intel.cpuClipping, sample.intel.gpuClipping) = (1 << 8 | 1 << 10, 1 << 8)
         }
-        sample.limits =
-          LimitBits.now(sample.cpuClipping ?? 0, LimitBits.cpu(.skylake)).map { "CPU LIMIT " + $0 }
-          + LimitBits.now(sample.gpuClipping ?? 0, LimitBits.gpu(.skylake)).map {
+        sample.intel.limits =
+          LimitBits.now(sample.intel.cpuClipping ?? 0, LimitBits.cpu(.skylake)).map {
+            "CPU LIMIT " + $0
+          }
+          + LimitBits.now(sample.intel.gpuClipping ?? 0, LimitBits.gpu(.skylake)).map {
             "GPU LIMIT " + $0
           }
         let power = CPUPowerStatus(

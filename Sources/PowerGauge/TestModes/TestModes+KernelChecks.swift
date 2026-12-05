@@ -124,9 +124,9 @@ extension TestModes {
           layout: .skylake
         )
         print(
-          "\(name): package \(watts(sample.packageWatts)) W, cores "
-            + "\(watts(sample.cpuWatts)), GPU \(watts(sample.gpuWatts)), memory "
-            + "\(watts(sample.dramWatts));",
+          "\(name): package \(watts(sample.intel.packageWatts)) W, cores "
+            + "\(watts(sample.intel.cpuWatts)), GPU \(watts(sample.intel.gpuWatts)), memory "
+            + "\(watts(sample.intel.dramWatts));",
           String(
             format: "average %.0f MHz, CPUs %@;",
             sample.systemMHz ?? 0,
@@ -223,7 +223,7 @@ extension TestModes {
             format: "ok kernel (opened in %.2f s; %d CPUs, package %.1f W, average %.0f MHz)",
             opened,
             last.coreMHz.count,
-            last.packageWatts ?? 0,
+            last.intel.packageWatts ?? 0,
             last.systemMHz ?? 0
           )
         )
