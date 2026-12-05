@@ -10,6 +10,8 @@
 #              sample, and variants of it as powermetrics gives them with fewer arguments, with
 #              no per-CPU tables, while throttled, and three in one stream
 #   csv        recording the stream writes Tests/expected/recording.csv
+#   parse-m1max-…, csv-m1max-…  each Apple Silicon sample in Tests/fixtures/apple-silicon reads
+#              and records as Tests/expected/apple-silicon says
 #   print      --print-csv prints the stream's samples to standard output, with no window, as
 #              Tests/expected/printed.txt has them, and stops at once on Ctrl-C
 #   platform   --platform names the kind of Mac a --stream comes from, and nothing else
@@ -125,6 +127,13 @@ for FIXTURE in Tests/fixtures/*.plist; do
 	check_text "parse-${NAME#powermetrics-}" "Tests/expected/parse/$NAME.txt" --parse "$FIXTURE" --layout "$LAYOUT"
 done
 check_text csv Tests/expected/recording.csv --csv-check Tests/fixtures/powermetrics-stream.plist
+# Samples from a Mac with Apple Silicon: an M1 Max idle, and with every core and the GPU busy.
+mkdir -p Tests/expected/apple-silicon
+for FIXTURE in Tests/fixtures/apple-silicon/*.plist; do
+	NAME="$(basename "$FIXTURE" .plist)"
+	check_text "parse-${NAME#powermetrics-}" "Tests/expected/apple-silicon/$NAME.txt" --parse "$FIXTURE" --platform apple-silicon
+	check_text "csv-${NAME#powermetrics-}" "Tests/expected/apple-silicon/$NAME.csv" --csv-check "$FIXTURE" --platform apple-silicon
+done
 # Printing the stream with no window (--print-csv): the CPU columns of the header, then for each
 # sample what came from it, leaving out what the app reads from this Mac as it goes, macOS's
 # limits among them. The stream is an Intel Mac's, so it is read as one.

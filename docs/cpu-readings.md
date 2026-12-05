@@ -1,4 +1,4 @@
-# CPU readings: `Monitoring/`, `Powermetrics/`, `Intel/`
+# CPU readings: `Monitoring/`, `Powermetrics/`, `Intel/`, `AppleSilicon/`
 
 ## powermetrics (default)
 
@@ -13,11 +13,17 @@ start.
   or its stop file appears.
 - **Reading:** `Monitor` reads the pipe on its own thread. `PlistStream` splits the stream after
   each `</plist>`, dropping the NULs and newlines between documents, and the platform's parser
-  (`IntelPowermetrics.parse` on Intel) turns each document into a `Sample`.
+  (`IntelPowermetrics.parse`, `AppleSiliconPowermetrics.parse`) turns each document into a
+  `Sample`.
 - **Malformed numbers:** non-finite readings are left out. PROCHOT counts must fit in an `Int`
   exactly, so a malformed count cannot crash the parser during conversion.
 - **Errors:** powermetrics' complaints go to `error.txt` in the folder, and are shown if no
   sample arrives within 6 s.
+
+On Apple Silicon there is no `smc` sampler, so no temperatures or fan, and no limit reasons. The
+app asks for `cpu_power,gpu_power,ane_power,thermal --show-extra-power-info`, the set its M1 Max
+samples were recorded with, and falls back to `cpu_power`. The units differ from Intel's: power is
+in milliwatts, and the GPU's `freq_hz` is in megahertz despite its name.
 
 `--stream <file or pipe>` reads samples from there instead of starting powermetrics, for testing
 and with `--print-csv`.
@@ -61,3 +67,10 @@ powermetrics, with no password.
   only a small fraction of a core.
 - **powermetrics gives no bursts,** and the kernel isn't read alongside it to add them. That was
   a choice, not an oversight.
+- **On Apple Silicon each CPU's clock is its cluster's,** not powermetrics' figure for the CPU
+  itself. On an M1 Max with every core busy, each P-core's own table of states has it at
+  3228 MHz for 99% of the second, while its cluster's has the cluster at 3036 MHz, the known
+  all-core clock, for as long. So the CPU's own figure reads as the clock it asked for, and would
+  hide throttling. A cluster's table covers the whole second, idle time included, so its clock
+  reads low while the cluster is mostly idle (an idle P-cluster at 1682 MHz while its CPUs' own
+  figures were near 3200). Both are kept in the sample (`AppleSiliconReadings`).

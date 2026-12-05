@@ -8,7 +8,9 @@ extension TestModes {
   ///
   /// The file is fed to the stream in pieces of 997 bytes, so that documents are split across reads
   /// as they are when read from powermetrics. Its limit bits are read with the layout given after
-  /// `--layout`, haswell or skylake (the default), so that the output is the same on any Mac.
+  /// `--layout`, haswell or skylake (the default), so that the output is the same on any Mac. With
+  /// `--platform apple-silicon` the samples are a Mac with Apple Silicon's
+  /// (`appleSiliconParseMode`).
   static func parseMode(_ path: String) -> Never {
     let layout: LimitBits.Layout =
       CommandLine.value(after: "--layout") == "haswell" ? .haswell : .skylake
@@ -18,6 +20,7 @@ extension TestModes {
     let documents = stride(from: 0, to: data.count, by: piece).flatMap {
       stream.append(data.subdata(in: $0..<min($0 + piece, data.count)))
     }
+    if checksAppleSilicon { appleSiliconParseMode(documents) }
     print("documents:", documents.count)
     for document in documents {
       guard let sample = IntelPowermetrics.parse(document) else {
@@ -63,11 +66,15 @@ extension TestModes {
   /// with the made-up GPUs' readings beside them, and prints the file.
   ///
   /// The times are made up too, a second apart in UTC, so that the output is the same on any Mac at
-  /// any time.
+  /// any time. With `--platform apple-silicon` the samples are a Mac with Apple Silicon's
+  /// (`appleSiliconCSVCheckMode`).
   static func csvCheckMode(_ path: String) -> Never {
     var stream = PlistStream()
-    let samples = stream.append((try? Data(contentsOf: URL(fileURLWithPath: path))) ?? Data())
-      .compactMap { IntelPowermetrics.parse($0) }
+    let documents = stream.append((try? Data(contentsOf: URL(fileURLWithPath: path))) ?? Data())
+    if checksAppleSilicon {
+      appleSiliconCSVCheckMode(documents.compactMap { AppleSiliconPowermetrics.parse($0) })
+    }
+    let samples = documents.compactMap { IntelPowermetrics.parse($0) }
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(
       "powergauge-csv-check-\(getpid()).csv"

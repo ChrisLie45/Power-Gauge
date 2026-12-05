@@ -39,6 +39,8 @@ enum Usage {
       For development:
         --parse <file> [--layout haswell]  Print what powermetrics samples read as
         --csv-check <file>                 Print the CSV a sample stream records
+                                           (both with --platform apple-silicon for
+                                           a Mac with Apple Silicon's samples)
         --survey-check <folder>            Replay a throttle survey
         --classify <reason>...             Print each limit reason's kind
         --kernel-windows                   Check made-up kernel readings

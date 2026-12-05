@@ -1,6 +1,6 @@
 import Cocoa
 
-/// A Mac with Apple Silicon's power and temperature rows, which have nothing to plot yet.
+/// A Mac with Apple Silicon's power and temperature rows: the CPUs' power, and no temperature yet.
 final class AppleSiliconCPURows: CPURows {
   /// The CPU's power.
   let power = ChartPanel(
@@ -28,13 +28,16 @@ final class AppleSiliconCPURows: CPURows {
     peakMHz: Double,
     frequency: ChartPanel
   ) -> (mhz: Double?, watts: Double?) {
-    power.push([nil])
+    power.push([sample.appleSilicon.cpuWatts])
     temperature.push([nil])
     return (nil, nil)
   }
 
   func describe(fromKernel: Bool) {
-    power.reasons = [0: "Power Gauge doesn't read the CPU's power on a Mac with Apple Silicon yet."]
+    power.reasons = [
+      0: "powermetrics on this Mac turned down the samplers the app asked for first, and its "
+        + "cpu_power sampler gave no power."
+    ]
     temperature.reasons = [
       0: "Power Gauge doesn't read the CPU's temperature on a Mac with Apple Silicon yet."
     ]

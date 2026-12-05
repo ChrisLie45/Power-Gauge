@@ -53,7 +53,7 @@ flowchart LR
 | `Monitoring/` | Starting and stopping the readings, and one second's sample |
 | `Platform/` | The `Platform` protocol, what differs from one processor family to another, and choosing this Mac's (`PlatformChoice`) |
 | `Intel/` | Intel Macs: `IntelPlatform`, its powermetrics parser, limits and limit bits by processor generation, and the experimental kernel readings (`Intel/Kernel/`) |
-| `AppleSilicon/` | Macs with Apple Silicon: `AppleSiliconPlatform`, a stand-in that reads each CPU's clock and leaves the limits unknown |
+| `AppleSilicon/` | Macs with Apple Silicon: `AppleSiliconPlatform`, its powermetrics parser and recording; the limits are unknown until a survey settles them |
 | `Powermetrics/` | The script that runs powermetrics as root, and splitting its stream into documents |
 | `Hardware/` | What macOS reports without privileges, the SMC, and the GPUs |
 | `Limits/` | What is limiting the CPU and of what kind, as every platform reports it |
@@ -70,9 +70,9 @@ Everything about the readings that depends on the processor family is behind one
 never checks which family it is on. Each family's code lives in its own folder and doesn't use
 another's; the app builds as one module, so that is a convention the compiler doesn't enforce.
 Intel Macs are `IntelPlatform` (`Intel/`), and Macs with Apple Silicon `AppleSiliconPlatform`
-(`AppleSilicon/`). The latter is a stand-in so far: powermetrics' `cpu_power` sampler alone, each
-CPU's clock, no CSV columns of its own and the limits unknown, which is what those Macs got from
-the Intel readings under Rosetta.
+(`AppleSilicon/`). The latter reads powermetrics' clusters, power, GPU and thermal pressure, and
+records them under a header of its own. It doesn't read the SMC's temperatures yet, its window
+rows plot only the CPUs' power, and it reports the limits as unknown.
 
 | Requirement | Runs on | What it does |
 |---|---|---|
@@ -194,8 +194,8 @@ goes from Waiting straight to Stopped, with its complaints as the reason.
 
 A `Sample` is one second of CPU readings, the same struct whichever source made it. It holds
 what every family reads (the clocks, memory, arrival time, source); the rest is in its `details`,
-a `PlatformReadings` of the family's own (`IntelReadings`), which only that family's code reads,
-through a property it adds to `Sample` (`sample.intel`). It gains readings on two threads:
+a `PlatformReadings` of the family's own (`IntelReadings`, `AppleSiliconReadings`), which only that family's code reads,
+through a property it adds to `Sample` (`sample.intel`, `sample.appleSilicon`). It gains readings on two threads:
 
 ```mermaid
 sequenceDiagram

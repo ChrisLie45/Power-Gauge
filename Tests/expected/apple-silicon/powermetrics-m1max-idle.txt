@@ -1,0 +1,51 @@
+documents: 5
+system MHz: 2292
+per-CPU MHz (10): 1716 1716 3190 3190 3190 3190 1682 1682 1682 1682
+requested MHz: 1834 1825 3228 3228 3228 3228 3190 3101 3071 2587
+cluster E-Cluster: 1716 MHz, active 0.908 CPUs 0 1
+cluster P0-Cluster: 3190 MHz, active 0.902 CPUs 2 3 4 5
+cluster P1-Cluster: 1682 MHz, active 0.169 CPUs 6 7 8 9
+watts combined/cpu/gpu/ane: 5.639 3.415 2.224 0.000
+GPU MHz: 492 active: 0.839
+thermal pressure: Nominal
+read as: Limits unknown
+system MHz: 2260
+per-CPU MHz (10): 1395 1395 3170 3170 3170 3170 1781 1781 1781 1781
+requested MHz: 1704 1732 3226 3226 3225 3225 3197 3163 3019 3200
+cluster E-Cluster: 1395 MHz, active 0.487 CPUs 0 1
+cluster P0-Cluster: 3170 MHz, active 0.911 CPUs 2 3 4 5
+cluster P1-Cluster: 1781 MHz, active 0.217 CPUs 6 7 8 9
+watts combined/cpu/gpu/ane: 5.561 3.728 1.833 0.000
+GPU MHz: 435 active: 0.879
+thermal pressure: Nominal
+read as: Limits unknown
+system MHz: 2482
+per-CPU MHz (10): 2060 2060 3183 3183 3183 3183 1992 1992 1992 1992
+requested MHz: 2061 2061 3228 3228 3228 3227 3207 3200 3122 3201
+cluster E-Cluster: 2060 MHz, active 1.000 CPUs 0 1
+cluster P0-Cluster: 3183 MHz, active 0.860 CPUs 2 3 4 5
+cluster P1-Cluster: 1992 MHz, active 0.292 CPUs 6 7 8 9
+watts combined/cpu/gpu/ane: 4.260 3.717 0.543 0.000
+GPU MHz: 389 active: 0.984
+thermal pressure: Nominal
+read as: Limits unknown
+system MHz: 2215
+per-CPU MHz (10): 1294 1294 3184 3184 3184 3184 1708 1708 1708 1708
+requested MHz: 1437 1437 3227 3228 3228 3228 3205 3180 3211 3187
+cluster E-Cluster: 1294 MHz, active 0.518 CPUs 0 1
+cluster P0-Cluster: 3184 MHz, active 0.884 CPUs 2 3 4 5
+cluster P1-Cluster: 1708 MHz, active 0.233 CPUs 6 7 8 9
+watts combined/cpu/gpu/ane: 3.709 3.193 0.516 0.000
+GPU MHz: 389 active: 0.988
+thermal pressure: Nominal
+read as: Limits unknown
+system MHz: 2055
+per-CPU MHz (10): 1196 1196 3191 3191 3191 3191 1347 1347 1347 1347
+requested MHz: 1287 1282 3228 3228 3228 3228 3165 2938 3181 2828
+cluster E-Cluster: 1196 MHz, active 0.550 CPUs 0 1
+cluster P0-Cluster: 3191 MHz, active 0.929 CPUs 2 3 4 5
+cluster P1-Cluster: 1347 MHz, active 0.115 CPUs 6 7 8 9
+watts combined/cpu/gpu/ane: 3.205 2.678 0.527 0.000
+GPU MHz: 389 active: 0.993
+thermal pressure: Nominal
+read as: Limits unknown

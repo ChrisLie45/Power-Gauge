@@ -2,6 +2,7 @@
 enum Units {
   static let hertzPerMHz = 1e6
   static let mhzPerGHz = 1000.0
+  static let milliwattsPerWatt = 1000.0
   static let nanosecondsPerSecond = 1e9
   static let microsecondsPerSecond = 1e6
   static let secondsPerMinute = 60

@@ -33,7 +33,9 @@ offscreen with `--snapshot`, not screenshots; there are no picture tests.
 - **`--update`** re-records the expected output, for intended changes only.
 - **Test data:** `Tests/fixtures/` holds real powermetrics samples and two throttle surveys (a
   2019 and a 2014 MacBook Pro), recorded with `scripts/throttle-survey.sh`. They are the evidence
-  for the throttling rules ([throttling.md](throttling.md)).
+  for the throttling rules ([throttling.md](throttling.md)). `Tests/fixtures/apple-silicon/`
+  holds an M1 Max's samples, idle and with every core and the GPU busy, which `--parse` and
+  `--csv-check` read with `--platform apple-silicon`; there is no Apple Silicon survey yet.
 
 ## CI
 
